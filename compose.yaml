@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: bizspot
+      POSTGRES_USER: bizspot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - bizspot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bizspot -d bizspot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  bizspot_pgdata:

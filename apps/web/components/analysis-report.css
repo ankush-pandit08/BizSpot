@@ -1,0 +1,124 @@
+.analysis-report {
+  width: min(840px, calc(100% - 32px));
+  margin: 24px auto 48px;
+  font-size: 0.91rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.report-sheet {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(18px, 5vw, 42px);
+}
+.report-heading {
+  border-bottom: 2px solid var(--green);
+  padding-bottom: 14px;
+}
+.report-heading > p:first-child {
+  color: var(--green);
+  font-weight: 750;
+}
+.report-heading h1 {
+  font:
+    600 clamp(1.8rem, 5vw, 2.6rem)/1.08 Georgia,
+    serif;
+  margin-block: 4px 8px;
+}
+.report-muted {
+  color: var(--muted);
+}
+.report-section {
+  margin-top: 16px;
+}
+.report-section h2 {
+  font-size: 1.14em;
+  font-weight: 750;
+  margin-bottom: 4px;
+}
+.report-section h3 {
+  font-size: 1em;
+  font-weight: 700;
+}
+.report-section p + p {
+  margin-top: 3px;
+}
+.report-section a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.report-section table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.report-section :is(th, td) {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.report-section :is(th, td):first-child {
+  white-space: nowrap;
+}
+.report-section :is(th, td):last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.report-section small {
+  display: block;
+  color: var(--muted);
+}
+.report-factors {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.report-factors > li {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.report-sources {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+@media print {
+  body:has(.analysis-report) {
+    background: white;
+  }
+  body:has(.analysis-report) > :is(.header, .skip-link),
+  .report-actions {
+    display: none;
+  }
+  .analysis-report {
+    width: auto;
+    margin: 0;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+  .report-sheet {
+    border: 0;
+    padding: 0;
+  }
+  .report-heading h1 {
+    font-size: 23pt;
+  }
+  .report-heading,
+  .report-factors > li,
+  .report-section tr {
+    break-inside: avoid;
+  }
+  .report-section h2 {
+    break-after: avoid;
+  }
+}

@@ -1,0 +1,269 @@
+import { evidenceDate, type Analysis, type Area } from "./pilot";
+
+export const VISIT_FIELDS = [
+  {
+    key: "anchors",
+    label: "Potential customer locations seen",
+    example: "3",
+    min: 0,
+    max: 10000,
+  },
+  {
+    key: "competitors",
+    label: "Similar businesses seen",
+    example: "2",
+    min: 0,
+    max: 10000,
+  },
+  {
+    key: "people",
+    label: "People who passed",
+    example: "32",
+    min: 0,
+    max: 10000,
+  },
+  {
+    key: "minutes",
+    label: "Minutes watched",
+    example: "15",
+    min: 1,
+    max: 1440,
+  },
+  {
+    key: "rent",
+    label: "Monthly asking rent (₹)",
+    example: "30000",
+    min: 1,
+    max: 10000000,
+  },
+] as const;
+
+export const RENT_SOURCES = {
+  direct: "Owner or agent",
+  sign: "Property sign",
+  listing: "Property listing",
+  other: "Other local source",
+} as const;
+
+type VisitNumbers = Partial<
+  Record<(typeof VISIT_FIELDS)[number]["key"], number>
+>;
+type RentSource = keyof typeof RENT_SOURCES;
+export type SiteVisit = {
+  date: string;
+  time: string;
+  figures: VisitNumbers;
+  rentSource: RentSource | null;
+  notes: string;
+  mapDataset: string | null;
+};
+
+const storagePrefix = "bizspot-on-site-v1:";
+
+export type SavedSiteVisit = { key: string; label: string; visit: SiteVisit };
+
+const dateInIndia = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function todayInIndia() {
+  return dateInIndia.format(new Date());
+}
+
+export function checkKey(analysis: Analysis, area: Area) {
+  return (
+    storagePrefix +
+    [
+      analysis.location.id ?? "nearby",
+      analysis.category,
+      ...(analysis.business_profile
+        ? [
+            analysis.business_profile.name,
+            JSON.stringify(
+              analysis.business_profile.competitor_tags
+                .map(({ key, value }) => key + "=" + value)
+                .sort(),
+            ),
+          ]
+        : []),
+      area.id,
+      ...area.center,
+    ].join(":")
+  );
+}
+
+export function visitTimestamp({ date, time }: SiteVisit) {
+  return date + "T" + time + ":00+05:30";
+}
+
+export function visitDate(visit: SiteVisit) {
+  return evidenceDate(visitTimestamp(visit));
+}
+
+export function parseVisit(
+  field: (name: string) => unknown,
+  mapDataset: string | null,
+): { visit: SiteVisit } | { error: string } {
+  const date = field("date");
+  const time = field("time");
+  const dateString = typeof date === "string" ? date : "";
+  const parsedDate = new Date(dateString + "T00:00:00Z");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dateString) ||
+    !Number.isFinite(parsedDate.valueOf()) ||
+    parsedDate.toISOString().slice(0, 10) !== dateString ||
+    dateString > todayInIndia()
+  )
+    return { error: "Enter the date of your visit in India." };
+  if (typeof time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    return { error: "Enter the time of your visit in India." };
+  }
+
+  const figures: VisitNumbers = {};
+  for (const { key, label, min, max } of VISIT_FIELDS) {
+    const value = field(key);
+    if (value == null || value === "") continue;
+    const number =
+      typeof value === "string" || typeof value === "number"
+        ? Number(value)
+        : NaN;
+    if (
+      (typeof value !== "string" && typeof value !== "number") ||
+      !/^\d+$/.test(String(value)) ||
+      !Number.isInteger(number) ||
+      number < min ||
+      number > max
+    )
+      return {
+        error:
+          label + " must be a whole number from " + min + " to " + max + ".",
+      };
+    figures[key] = number;
+  }
+  if ((figures.people === undefined) !== (figures.minutes === undefined)) {
+    return {
+      error: "Enter both the number of people and the minutes you watched.",
+    };
+  }
+
+  const source = field("rentSource");
+  const rentSource =
+    typeof source === "string" && Object.hasOwn(RENT_SOURCES, source)
+      ? (source as RentSource)
+      : null;
+  if (figures.rent !== undefined && !rentSource) {
+    return { error: "Choose where the rent quote came from." };
+  }
+  const rawNotes = field("notes");
+  const notes = typeof rawNotes === "string" ? rawNotes.trim() : "";
+  if (notes.length > 800)
+    return { error: "Keep your notes within 800 characters." };
+  if (!notes && !Object.keys(figures).length) {
+    return { error: "Add at least one observation before saving." };
+  }
+
+  return {
+    visit: {
+      date: dateString,
+      time,
+      figures,
+      rentSource: figures.rent === undefined ? null : rentSource,
+      notes,
+      mapDataset,
+    },
+  };
+}
+
+function readSavedVisit(key: string): SavedSiteVisit | null {
+  try {
+    const stored = localStorage.getItem(key);
+    if (!stored) return null;
+    const data = JSON.parse(stored);
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !data.figures ||
+      typeof data.figures !== "object"
+    )
+      return null;
+    const fields = {
+      ...data.figures,
+      date: data.date,
+      time: data.time,
+      rentSource: data.rentSource,
+      notes: data.notes,
+    };
+    const dataset =
+      typeof data.mapDataset === "string" &&
+      Number.isFinite(Date.parse(data.mapDataset))
+        ? data.mapDataset
+        : null;
+    const result = parseVisit((name) => fields[name], dataset);
+    if ("error" in result) return null;
+    return {
+      key,
+      label:
+        typeof data.label === "string" && data.label.trim()
+          ? data.label
+          : "Saved area",
+      visit: result.visit,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function readVisit(key: string) {
+  return readSavedVisit(key)?.visit ?? null;
+}
+
+function listVisits() {
+  const saved: SavedSiteVisit[] = [];
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(storagePrefix)) continue;
+      const record = readSavedVisit(key);
+      if (record) saved.push(record);
+    }
+  } catch {
+    return [];
+  }
+  return saved.sort((left, right) =>
+    visitTimestamp(right.visit).localeCompare(visitTimestamp(left.visit)),
+  );
+}
+
+export function saveVisit(key: string, visit: SiteVisit, label: string) {
+  localStorage.setItem(key, JSON.stringify({ ...visit, label }));
+  window.dispatchEvent(new Event(visitEvent));
+}
+
+const visitEvent = "bizspot:saved-visits";
+const emptyVisits: SavedSiteVisit[] = [];
+let visitSnapshot: SavedSiteVisit[] | undefined;
+
+export function savedVisitsSnapshot() {
+  return (visitSnapshot ??= listVisits());
+}
+
+export function serverVisitsSnapshot() {
+  return emptyVisits;
+}
+
+export function subscribeToVisits(listener: () => void) {
+  function refresh() {
+    visitSnapshot = undefined;
+    listener();
+  }
+  window.addEventListener("storage", refresh);
+  window.addEventListener(visitEvent, refresh);
+  return () => {
+    window.removeEventListener("storage", refresh);
+    window.removeEventListener(visitEvent, refresh);
+    visitSnapshot = undefined;
+  };
+}

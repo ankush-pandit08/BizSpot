@@ -1,0 +1,207 @@
+# BizSpot AI
+
+BizSpot AI helps entrepreneurs explore potential business locations across India. Describe the business you want to open and choose a city, town or village, or search near your device location. Run an analysis to see a shortlist where the map provides enough evidence. Each score shows nearby places and what information is missing.
+
+## Run locally
+
+Requires Node.js 24 LTS, npm, and Python 3.12 or newer. A database is optional for the current analysis workflow. Run these commands from the repository root in PowerShell.
+
+```powershell
+python -m venv .venv
+& ./.venv/Scripts/python.exe -m pip install -e './apps/api[dev]'
+& ./.venv/Scripts/python.exe -m uvicorn bizspot.main:app --host 127.0.0.1 --port 8000
+```
+
+Start the web app in a second terminal.
+
+```powershell
+cd apps/web
+npm ci
+npm run dev
+```
+
+Open [BizSpot AI](http://localhost:3000) and [API docs](http://127.0.0.1:8000/docs). Set `$env:BIZSPOT_DATA_MODE = "snapshot"` before starting the API to test with bundled city snapshots. In the default mode the API first tries live evidence and falls back to a snapshot for the selected place. Next.js forwards the seven public BizSpot API routes to the local server.
+
+The optional environment variables are listed in [.env.example](.env.example). Set API variables in the API terminal and web variables in the web terminal or `apps/web/.env.local`. For PostGIS, set a local `POSTGRES_PASSWORD` and a matching `DATABASE_URL` in the terminal, then run `docker compose up -d postgres`. Use `postgresql+psycopg://bizspot:<url-encoded-password>@127.0.0.1:5432/bizspot` as the URL and apply the migration from `apps/api` with `python -m alembic upgrade head` in the virtual environment.
+
+## Fill filters from a business plan
+
+Enter your plan and choose **Fill filters from plan**. With Groq connected, BizSpot extracts the business type, location, investment, monthly rent, customers, property size, parking and accessibility. For a custom business such as a bakery, gym or hair salon, review the proposed comparable businesses and choose the nearby places that may bring customers. Review the editable fields before choosing **Run analysis**. Unresolved or shared place names can be selected in the location search.
+
+Set `GROQ_API_KEY` in the API process environment. To enter it with a masked PowerShell prompt, run this before starting Uvicorn in the same terminal.
+
+```powershell
+$env:GROQ_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "Groq API key" -AsSecureString)).Password
+```
+
+Groq receives the plan when autofill is requested. Keep the key in the API environment. The default model is `openai/gpt-oss-20b` on Groq. An optional `GROQ_MODEL` override must support strict structured outputs. The form uses local extraction when the key is unset or Groq is unavailable. Common business ideas can still be matched from their names. [Groq setup](https://console.groq.com/docs/quickstart) · [Structured outputs](https://console.groq.com/docs/structured-outputs)
+
+## Explore the map
+
+Switch **Map view** between Overview, Ranked areas, Competitors, Customer places, and Public transit. Use **Map appearance** for Streets, Satellite, Terrain, or Evidence only. Switch appearances to keep the current evidence view and analysis. The grid stays visible while background imagery loads. Competitor, customer-place, and transit views keep a lighter grid so you can still select an area. Custom businesses use bounded OpenStreetMap evidence for the selected criteria. Live map evidence has dated custom snapshots as a fallback in supported places. Rank appears only where recent mapped competitors and potential customer locations support it.
+
+Progress and retry messages appear next to the action you used. After analysis, press Tab from **Run analysis** to **Go to area results**. Enter moves focus to **Areas to check**, and the next Tab reaches the first available area. If mapped places are available but the evidence is too sparse to score, select an unranked area to see what is missing.
+
+The results open on the full search area with the highest-ranked area highlighted when a ranking is available. Use **Show search area** to restore the overview after zooming or panning. On phones, map controls sit below the map. The map remains keyboard-accessible and shows a focus outline.
+
+### Street photos
+
+Choose **Nearby photos** for an area or **View nearby photos** from a map marker. To choose a spot yourself, select **Pick a photo spot**. Click or tap the map, or pan with the arrow keys and press Enter to use the crosshair. **Use map center** also opens the spot under the crosshair. Escape cancels picking or closes the viewer and returns focus to its opener.
+
+Where KartaView has public imagery, browse photos and zoom in. Focus a zoomed photo to pan with the arrow keys, or drag it with the mouse. Capture dates and distance from the selected spot appear when available. **Open Google Street View** opens a 360° viewer in Google Maps if the spot is covered. The appearance and photo features need no API key.
+
+## Choose an Indian location
+
+The dashboard starts with a map of India. Start typing a city, town or village and choose a suggestion by district and state. Use the arrow keys and Enter to choose a place, or select **Use my location**. Add a district to narrow a common name, such as `Rampur, Shimla`. The offline GeoNames index includes 549,061 populated places across all 36 states and union territories. Places with the same name and district also show coordinates. Analysis uses a local window around the selected place. Place search, public OpenStreetMap queries, and local snapshot import use no paid API key.
+
+## Find areas near you
+
+When your plan leaves the place blank, **Fill filters from plan** asks for browser location permission and selects **My location**. You can also choose **Use my location** directly. Select a business category and choose **Find areas near me** to run the search. A place chosen in the search box stays selected when the plan leaves it blank. Browser location works on HTTPS and localhost. The search uses a 3 km straight-line radius by default, adjustable from 1 to 5 km. When saved map data covers only part of the radius, the dashboard labels partial coverage and leaves unsupported areas unranked. Choosing a city, town or village runs the named-place analysis.
+
+The blue marker shows your location and the dashed circle shows the radius. Results show approximate distance and rank areas only when recent local evidence supports a score. If permission is blocked or the device position is too approximate for the selected radius, search for a place manually. Unclear place names from the plan need confirmation before an automatic nearby search.
+
+## Submit and review a commercial property
+
+Run a location analysis, open **Commercial properties**, and choose **Submit a property for review**. Enter the exact unit address and PIN code, coordinates, asking rent, size, availability, and a public HTTPS evidence link. A deposit, photo link and business contact are optional. Share a contact only with permission. Pending submissions stay private while an operator checks the source.
+
+Run the operator commands from the same directory used to launch the API. The default SQLite file is `.bizspot/properties.sqlite3`. Set `BIZSPOT_PROPERTY_DB` to an absolute path if the API and operator use different working directories.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.property_listings queue
+$submissionId = 'paste-the-submission-id'
+& ./.venv/Scripts/python.exe -m bizspot.property_listings show $submissionId
+& ./.venv/Scripts/python.exe -m bizspot.property_listings verify $submissionId --note "Confirmed the unit, vacancy, asking rent, and sharing permission"
+```
+
+Use `reject` on insufficient evidence and `withdraw` when a previously reviewed listing is no longer eligible. Both actions require a note. **Refresh listings** shows available units within the current search that were reviewed within the last 30 days.
+
+## Staff access and browser moderation
+
+From the directory used to launch the API, create a named reviewer. The command prompts for a password without echoing it.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.staff add reviewer-name
+```
+
+Open [Staff property review](http://localhost:3000/staff), sign in, and choose a submission from the review queue. Check the listing evidence and record a decision with a note. The review history includes the signed-in reviewer. Replace a password with `python -m bizspot.staff set-password reviewer-name` or disable an account with `python -m bizspot.staff disable reviewer-name`. Both revoke that account’s existing sessions. Staff accounts use the same database path as property submissions.
+
+For a deployment, set `BIZSPOT_STAFF_ORIGIN` on the API to the exact HTTPS origin used by the browser, with no trailing slash. For a local preview on another port, set it to that loopback origin. Configure trusted forwarding at the reverse proxy before opening the service to public traffic. The property and sign-in limits use the client address resolved by the API server, so remove untrusted client-supplied forwarding headers at the edge. [Uvicorn proxy settings](https://uvicorn.dev/settings/#http)
+
+### Check a pilot deployment
+
+After configuring the public HTTPS origin and creating a reviewer account, run the check against the same web address staff will use.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.pilot_preflight https://bizspot.example
+```
+
+The command checks the live web routes, anonymous staff access, origin enforcement, cookie attributes, dated evidence and analysis follow-up requests without staff credentials. It exits with a diagnostic and nonzero status on failure. By default it expects a ranked café analysis in Pune. Use `--location-id` and `--category` for another pilot place. Ranked results require a valid dataset timestamp within the seven-day scoring limit and whole-number scores from 0 to 100.
+
+Use `--expect limited` to verify a place that should return dated evidence and zero ranked areas. In snapshot mode, the bundled Kalimpong café sample can be checked with `--location-id 1268403 --expect limited`. For a local rehearsal, set the exact local staff origin and pass `--local http://127.0.0.1:3000`.
+
+Before publishing partner inventory, sign in through the deployment and verify trusted forwarding, database backups and rate-limit monitoring. Obtain partner permission and confirm the actual units in the field.
+
+### Check Discover with a screen reader
+
+In `/discover`, type a known place and wait for the match count. Use the arrow keys to review the suggestions and Enter to select one. Repeat with a search that returns no matches and listen for the guidance. Confirm that the selected place stays available.
+
+Run an analysis and listen for its progress and outcome. Follow **Go to area results**, open **Nearby photos**, then press Escape and confirm focus returns to the opener. Repeat on the staging origin with the browser and screen reader used for release testing.
+
+### Measure pilot performance
+
+Run the deployment preflight, then measure the same analysis, question and property-search requests through the web origin.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.pilot_benchmark --local http://127.0.0.1:3033 --samples 12 --concurrency 3
+& ./.venv/Scripts/python.exe -m bizspot.pilot_benchmark --local http://127.0.0.1:3033 --location-id 1268403 --expect limited
+```
+
+The first command uses Pune cafés. The second checks the bundled unranked Kalimpong snapshot when the API runs in snapshot mode. Use `--location-id` and `--category` to select another covered benchmark. For an approved staging deployment, use its HTTPS origin and omit `--local`.
+
+The JSON report includes median, nearest-rank p95 and maximum times for each request and the full journey, the largest decoded analysis response, and the map evidence dates and states. One warm-up run is excluded. Measurements cover the API through the web proxy. Measure map rendering and external data fetches separately. Pass `--max-journey-p95-ms` to enforce an operator-selected latency target.
+
+### Share analysis references across API workers
+
+Single-worker development keeps references in memory. For multiple Uvicorn workers on one machine, use the same absolute cache path for every worker.
+
+```powershell
+$env:BIZSPOT_ANALYSIS_DB = 'D:/private/bizspot/analysis-cache.sqlite3'
+& ./.venv/Scripts/python.exe -m uvicorn bizspot.main:app --host 127.0.0.1 --port 8000 --workers 2
+```
+
+Use a private local directory. The cache can briefly contain the selected device location for a nearby analysis. Keep it outside the repository and database backups, and use temporary storage where available. References last up to 30 minutes and ranked references expire sooner if their map evidence reaches the freshness cutoff. The cache holds up to 128 results and removes expired entries while the API runs. Run the deployment preflight against the shared-worker configuration.
+
+### Monitor rate limits
+
+Collect warning logs from the API process and filter for the `bizspot_rate_limit` event. Each HTTP 429 from staff sign-in or property submission records the operation, limit scope, retry delay in seconds and UTC timestamp. These events contain no client addresses, account names, credentials, analysis IDs or form data.
+
+Count events by `operation` and `scope`. Use repeated `staff-global` or `submission-global` events to detect impact across the pilot. Track `staff-password-capacity` separately to identify when all password-check slots are busy. Client, account and analysis scopes help narrow the cause. Set the alert window and threshold from observed pilot traffic.
+
+To summarize a saved default API log in PowerShell, run the following command.
+
+```powershell
+Get-Content 'D:/private/bizspot/api.log' |
+  Where-Object { $_ -match '^\{"event":"bizspot_rate_limit"' } |
+  ForEach-Object { $_ | ConvertFrom-Json } |
+  Group-Object operation, scope |
+  Select-Object Count, Name
+```
+
+On a local or staging store, make six sign-in attempts for the same synthetic reviewer in one 15-minute window. The sixth request should return HTTP 429 with `Retry-After`, and the collector should receive a `staff-client-account` event for that response.
+
+### Back up and recover the property store
+
+Run the backup from the API environment or pass `--database` with the live store's absolute path. Choose new filenames in an existing private directory on a filesystem that supports hard links, such as NTFS or ext4. Backups contain private review notes and staff password hashes. Restrict access, keep a copy on separate storage, and keep both files out of Git.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.property_recovery backup "D:/private/bizspot/properties-backup.sqlite3"
+& ./.venv/Scripts/python.exe -m bizspot.property_recovery restore "D:/private/bizspot/properties-backup.sqlite3" "D:/private/bizspot/properties-restored.sqlite3"
+```
+
+The backup can run while the API is serving requests. Each command checks SQLite integrity and foreign keys before writing the finished file. Review the restored database in an isolated API instance. Sign in again and check review history, partner permissions, pending listings, withdrawals, and staff account changes made since the backup. Reconcile later changes against current records before publishing results. For a cutover, stop the live API, preserve the old database, point `BIZSPOT_PROPERTY_DB` at the verified replacement, and rerun the deployment preflight.
+
+## Import listings from an authorized partner
+
+Get written permission to reuse and publish the feed and keep the permission record in a private file. Register the partner from the same environment as the API. Use the partner's public evidence domain.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.property_feeds register partner-name --name "Partner name" --url "https://broker.example.com/" --authorization-file "D:/private/partner-permission.txt"
+```
+
+In **Staff property review**, open **Import partner listings** and upload a JSON array of up to 10 records within the 8 KB request limit. Use the partner's stable unit ID and original timestamp for each record. The required fields and an example are in the [API guide](docs/API.md#partner-batches).
+
+Open the pending unit and record the date and method of a site visit, owner confirmation, or broker confirmation. Confirm availability and enter the checked asking rent. If the rent changed, request an updated partner record before approval. Discover shows the partner report date and field check date separately. The review and field check must both be within 30 days for an available unit to appear.
+
+To stop publishing an entire feed, run `python -m bizspot.property_feeds disable partner-name`. For a single unit, use **Withdraw** in staff review.
+
+## Compare areas
+
+Run an analysis and choose **Compare areas**. Select two cells to compare their scores, ranks, evidence coverage, and underlying factors. In the Decision Lab, give one factor double weight to see how the existing evidence would change the ordering. Use the cell links to inspect the baseline map and source records.
+
+## Ask about an analysis
+
+After running an analysis, open **Ask about this analysis** below the map. Use a suggested question to review the selected area's score or compare it with a ranked area. To compare specific areas, enter their grid IDs, such as `Compare B2 and C5`. Answers show the map data date and link to relevant OpenStreetMap records when available.
+
+Suggested questions and common typed questions work locally. Groq can interpret other phrasings when configured. If an analysis reference expires, run the analysis again.
+
+## Save a location report
+
+After an analysis, optionally select an area and choose **View report**. The preview includes up to six ranked areas, the selected area’s score and evidence, data dates, and source links. Choose **Print or save PDF**, then select the PDF destination in your browser’s print dialog. Reports are generated in the browser from the current baseline analysis. No additional data request is made.
+
+## On-Site Checks
+
+Run an analysis, select an area, and choose **On-Site Check**. Record an in-person visit in IST, including observed places, a timed foot-traffic count, an asking-rent quote and its source, or notes on missing, closed, or duplicate places. The latest saved check stays in the current browser for that area and category. After the first save, open **Saved On-Site Checks** to review prior observations without running a new analysis. Select the same area and choose **View report** to print or save the check alongside the map evidence.
+
+## Check the build
+
+- Install `./apps/api[dev,extract]` for the full API suite, including the OpenStreetMap import tests. In `apps/api`, run `python -m pytest`, `python -m ruff check bizspot migrations ../../tests/api`, and `python -m ruff format --check bizspot migrations ../../tests/api` using the virtual environment.
+- In `apps/web`, run `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run format:check`.
+- In `apps/web`, run `npx playwright install chromium` once, then `npm run test:e2e`. These tests intercept tile and API calls. To reuse an active dev server, set `BIZSPOT_E2E_URL` to its local URL.
+
+## Refresh dated map evidence
+
+Run `python -m bizspot.refresh_region` with a PBF, its publisher checksum and boundary, and the selected GeoNames IDs. Review the preset and custom candidates and their comparison report before publishing. Run `python -m bizspot.audit_coverage --output district-coverage.json` to see searchable places by district and where bundled preset evidence can support rankings. The report includes upcoming preset refresh deadlines. [Verified refresh instructions](docs/DATA_SOURCES.md#prepare-a-verified-regional-refresh) · [District audit instructions](docs/DATA_SOURCES.md#audit-district-level-scoring-coverage)
+
+## What the scores use
+
+Requirement extraction uses Groq when configured and falls back to local rules. Review the proposed filters before analysis. Scores use nearby mapped institutions, similar businesses and public transit. Areas with too little recent data stay unranked. Scores help shortlist areas for a visit. Foot traffic and rents require local verification. Investment, rents and property preferences are collected for review. Reviewed property submissions can include asking rent and supporting evidence. Contracted rents still require separate confirmation. The preview is available while the current analysis is open. See [current progress](docs/PROGRESS.md), [data sources](docs/DATA_SOURCES.md), and [scoring](docs/SCORING.md).

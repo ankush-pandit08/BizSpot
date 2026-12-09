@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bizspot-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.16,<2",
+    "fastapi>=0.121,<1",
+    "httpx>=0.28,<1",
+    "psycopg[binary]>=3.2,<4",
+    "sqlalchemy>=2,<3",
+    "uvicorn>=0.35,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.12,<1"]
+extract = ["osmium>=4.3,<5"]
+
+[tool.setuptools.package-data]
+bizspot = [
+    "data/kalyan-pilot.json",
+    "data/NOTICE.md",
+    "data/india-places.sqlite3",
+    "data/INDIA_PLACES_NOTICE.md",
+    "data/india-service-area.json",
+    "data/snapshots/*.json",
+    "data/snapshots/NOTICE.md",
+    "data/custom-snapshots/*.json",
+    "data/custom-snapshots/NOTICE.md",
+]
+
+[tool.setuptools.packages.find]
+include = ["bizspot*"]
+
+[tool.pytest.ini_options]
+testpaths = ["../../tests/api"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100

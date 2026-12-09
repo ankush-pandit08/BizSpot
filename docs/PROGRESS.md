@@ -1,0 +1,533 @@
+# BizSpot AI progress
+
+## Discover map framing · 9 December 2026
+
+Discover keeps the full search extent in view when it highlights the top-ranked area. Selecting an area already on screen keeps the camera in place. Selecting an off-screen area in a named-place search pans to it. **Show search area** restores the search extent after panning or zooming and keeps the current map appearance, evidence view and selected area.
+
+The new camera regression reproduced the old centering shift and checks the overview, visible and off-screen selections, and keyboard activation of the reset. A browser rehearsal using the bundled Pune café snapshot displayed the whole grid and restored the overview at 1,280 px and 320 px. All 14 targeted desktop and mobile Playwright tests passed, covering map framing, all four appearances, map and list selection, photo picking, nearby search and keyboard navigation. Lint, formatting, type checks and the production build passed.
+
+The remaining release checks include manual screen-reader and field validation, plus the preflight on the authorized HTTPS staging origin.
+
+## Ranked and unranked release verification · 9 December 2026
+
+The pilot preflight and performance benchmark now require a valid map dataset timestamp with a timezone. They share the provider’s five-minute clock tolerance and reject ranked results beyond the scorer’s seven-day freshness limit. They also reject invalid map scores. Older dated evidence can pass the limited-result check when the grid has no scores. The preflight’s optional `--expect limited` checks that case through the same web and API routes as the normal ranked check.
+
+All 92 API tests passed, and Ruff lint and formatting passed. Through the local web origin, the default preflight passed for ranked Pune cafés, and `--expect limited` passed for the dated unranked Kalimpong café sample. A two-sample Pune benchmark passed. A deliberately incorrect limited expectation for Pune exited with code 1 and a ranking mismatch diagnostic.
+
+Repeat the ranked and dated unranked checks on the authorized HTTPS staging origin. Manual screen-reader and field validation checks remain open.
+
+## Place search accessibility and release checks · 9 December 2026
+
+Discover keeps a single announcement region mounted throughout place search. It reports loading, the number of matches, and guidance when there are none. Keyboard selection and Escape keep focus on the search input. The regression failed on the original picker and passed with the announcement region in place.
+
+All 14 targeted desktop and mobile Playwright checks passed, covering type-ahead search, manual selection, ambiguous names, device location and analysis retry. Automated axe scans found no WCAG violations in 12 checks across the landing page, staff sign-in, empty dashboard, place suggestions, ranked evidence and photo dialog at 1,280 px and 320 px. Lint, formatting, type checks and the production build passed.
+
+The local release preflight passed for the web routes, staff origin and cookie settings, dated analysis, cited answer and public listing search. Added a manual screen-reader checklist to the README. The next release checks are to confirm speech and focus with a screen reader and run the preflight against the authorized HTTPS staging URL.
+
+## Discover usability fixes · 9 December 2026
+
+- Put autofill, device-location and analysis feedback beside the action that triggered it. The analysis button keeps keyboard focus during loading and can be used again after a service error.
+- Moved appearance, view and photo controls below the map on narrow screens. The 320 px check reduced control overlap from 25% of the map to zero. Starting a photo pin brings the map into view, and Escape returns focus to its picker.
+- Show the first six available unranked areas when the sample contains mapped places but is too sparse for ranking. Each area opens its evidence details. Verified empty samples and service outages retain their own messages.
+
+All 44 desktop and mobile Playwright tests passed against a local production build. They covered all four map appearances, the photo viewer, Discover, staff review and partner imports. A separate production check used the bundled Pune evidence at 1,280 px and 320 px and verified retry feedback, the photo picker and the absence of horizontal overflow on the landing, Discover and staff pages. All 84 API tests passed. Frontend lint, formatting, type checks and the production build passed.
+
+Next, complete the manual screen-reader pass and run the release preflight on the authorized HTTPS staging origin. Keep the next bundled map refresh ahead of the 16 December evidence cutoff.
+
+## India map evidence renewal on 9 December
+
+Renewed 125 preset and 126 custom-business windows from six checksum-verified Geofabrik extracts. The files record map data through 9 December 2026 at 02:51:32 IST. The seven-day ranking cutoff is 16 December 2026 at 02:51:32 IST. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
+
+| Extract | Preset windows | Custom windows | Ranked preset cells before / after |
+| --- | ---: | ---: | ---: |
+| Central | 36 | 36 | 249 / 249 |
+| Eastern | 30 | 30 | 167 / 167 |
+| North-Eastern | 23 | 23 | 112 / 112 |
+| Northern | 13 | 13 | 250 / 250 |
+| Southern | 15 | 15 | 615 / 615 |
+| Western | 8 | 9 | 216 / 216 |
+
+The audit found 1,609 ranked preset cells across 66 district or division groups, compared with 1,609 ranked cells before renewal. Every place and preset category that previously had ranked areas still has them. The 12 verified empty preset windows still show a dataset date and zero ranked areas. The bundle keeps the Kalyan pilot path and Ralegan Siddhi's custom-only window.
+
+All 84 API tests and Ruff checks passed. All 375 preset HTTP analyses matched the coverage audit, and all 126 custom bakery analyses loaded the renewed source. Nearby Pune returned 29 ranked areas. Playwright confirmed Pune's 36 ranked café areas on desktop and Kalimpong's dated zero-area result at 320 px, checking all four map appearances for each.
+
+Continue source renewal before the next cutoff. Field validation and HTTPS staging verification remain open.
+
+## Street-photo keyboard access · 9 December 2026
+
+Discover can now select an arbitrary photo spot with a keyboard. **Pick a photo spot** focuses the map and marks the center with a crosshair. Arrow keys pan the map, and Enter or **Use map center** opens photos at that spot. Escape cancels and returns focus to the picker. Pointer selection still works.
+
+Also recorded the previously verified gallery and report work. The native photo dialog exposes its name and location, keeps focus at photo and zoom limits, and returns it to the opening control. Zoomed photos support keyboard panning. Desktop and mobile report checks exercised the named main region, print controls and return focus.
+
+Eight current desktop and mobile Playwright checks passed, covering point selection, cancellation, the photo viewer, map appearances and the results shortcut. A local Pune snapshot check verified the crosshair and keyboard flow at 1,280 px and 320 px with photo responses simulated. Lint, formatting, type checks and the production build passed. Browser verification used Playwright Chromium because the Browser plugin skill was unavailable.
+
+Manual screen-reader speech and HTTPS staging checks remain pending. Check for newer verified India map extracts before the current bundled evidence reaches its 14 December ranking cutoff.
+
+## Discover keyboard accessibility · 8 December 2026
+
+Kept focus on the analysis button while a request is running and blocked repeat submissions from that control. Added **Go to area results** to reach the results heading without tabbing through the map. The results status stays mounted for announcements. The map has a visible keyboard focus outline, and filters, map and results keep the same order on narrow screens.
+
+All 14 targeted desktop and mobile Playwright checks passed. They covered the keyboard shortcut, location and nearby search, map appearances, shortlist actions, unavailable evidence and cited questions. A real Pune snapshot browser rehearsal passed at 1,280 px and 320 px. Frontend lint, formatting, type checks and the production build passed. Browser verification used the repository's Playwright Chromium setup because the Browser plugin skill was unavailable.
+
+The next release check is a manual assistive-technology pass and deployment verification once an HTTPS staging origin is available.
+
+## Pilot performance benchmark · 8 December 2026
+
+Added a bounded benchmark for analysis, cited questions and public property search through the web origin. The benchmark checks the requested place and category, expected ranking state, and evidence date across the journey. The release preflight uses the same checks. Operators can set a p95 latency target that fails the command when exceeded.
+
+Measured against local production Next.js and two Uvicorn workers using bundled snapshots dated 7 December 2026 at 02:51 IST. Each case used one warm-up followed by 12 measured journeys with three concurrent journeys.
+
+| Café analysis | Median journey | p95 journey | Largest decoded analysis |
+| --- | ---: | ---: | ---: |
+| Pune, ranked | 299 ms | 432 ms | 285,369 bytes |
+| Kalimpong, dated and unranked | 81 ms | 96 ms | 85,962 bytes |
+
+All 84 API tests, Ruff lint and formatting, and the Next.js production build passed. The local preflight passed. An intentionally low p95 target returned exit code 1. These measurements cover the API through the web proxy using bundled evidence.
+
+Next, repeat the preflight and benchmark on the approved HTTPS staging deployment, verify trusted forwarding and alert delivery, and record performance with the deployment's data settings. A real partner pilot still requires authorized listing data and verified rent and availability.
+
+## Shared analysis references · 8 December 2026
+
+Added an opt-in SQLite cache for API workers on the same machine. Questions, property searches and submissions can reuse the analysis issued by another worker. References expire after 30 minutes or at the map evidence freshness cutoff for ranked results. The shared cache holds up to 128 results and removes expired entries while the service is running. The normal single-worker setup keeps references in memory.
+
+All 77 API tests and the full Ruff lint and formatting checks passed. The two-process rehearsal reused named and nearby Pune analyses, compared evidence dates and submitted a synthetic property through the second process. Chromium verified Discover’s dated question answer and property-panel loading through the second process at 1,280 px and 320 px.
+
+The deployment still needs a private cache path and a preflight run on its intended worker configuration. The next release checks are deployment proxy forwarding, alert delivery and pilot performance. Real partner publication still requires an authorized dated sample and direct confirmation of rent and availability.
+
+## Pilot rate-limit monitoring · 8 December 2026
+
+Added structured API warning events for throttled staff sign-ins and public property submissions. Each event records the operation, scope, UTC timestamp and retry delay. A separate scope identifies busy password-check slots. The event fields omit client addresses, credentials, account names, analysis IDs and payloads.
+
+All 73 API tests and the full Ruff lint and formatting checks passed. A local Uvicorn rehearsal sent synthetic requests to both operations and confirmed that each HTTP 429 had a matching event and retry delay. The README explains log collection, grouping by scope and a staging check.
+
+Verify alert delivery and trusted forwarding on the chosen deployment. The next local release task is sharing analysis references across API workers. The live pilot still needs an HTTPS deployment, an authorized partner batch and direct confirmation of rent and availability.
+
+## Commercial property backup and recovery · 8 December 2026
+
+Added an operator command that backs up the SQLite property store while the API is running and restores a checked copy to a new path. The copy preserves listings, reviews, partner provenance and staff accounts. It clears browser sessions so a restore requires a new sign-in. The command rejects existing destinations, unrelated databases and broken foreign keys.
+
+All 72 API tests and the full Ruff lint and formatting checks passed. The recovery test confirmed that committed WAL records were retained while an open, uncommitted edit was excluded. A local CLI and Chromium rehearsal backed up and restored synthetic units. The restored API rejected the old session and showed the pending queue, verified review history and public listing after a fresh sign-in.
+
+The next locally actionable release task is rate-limit monitoring. The live pilot still needs an HTTPS deployment, an authorized partner batch and field confirmation of asking rent and availability.
+
+## Commercial listing pilot deployment check · 8 December 2026
+
+Added an operator preflight for the BizSpot web origin. It checks that staff pages are reachable, that anonymous users cannot open the private queue or source list, and that staff routes enforce origin, cookie and no-store settings. It runs a dated benchmark and uses the same analysis reference for a cited answer and the public property search. The command defaults to HTTPS and supports a loopback-only rehearsal.
+
+All 69 API tests, Ruff lint and formatting, and eight targeted desktop and mobile Playwright checks passed. The preflight passed through local Next.js and FastAPI with a synthetic reviewer and a dated Pune snapshot. The partner withdrawal regression confirms that independent property submissions can reuse an address after its feed is disabled.
+
+The live pilot needs a deployment URL, an authorized partner’s dated sample and actual rent and availability confirmations. Run the preflight against that HTTPS origin and verify forwarding, recovery and monitoring before publishing the sample.
+
+## Authorized commercial listing intake · 7 December 2026
+
+Staff can import small JSON batches from an operator-registered partner. Newer records return to pending review and supersede the previous version. Replays, stale records and conflicts receive separate outcomes. Disabling a source withdraws its active records and frees addresses for independent submissions.
+
+Partner verification records the date and method used to confirm asking rent and availability. Discover shows the partner report date and field-check date separately. Publication requires a fresh review and field check. Commercial property records remain separate from area scoring.
+
+All 63 API tests and eight targeted desktop and mobile Playwright checks passed. The Next.js production build, TypeScript, ESLint, Prettier and Ruff checks for the changed Python files passed. A Chromium smoke test with the real local API and an isolated synthetic Pune batch verified pending privacy, staff approval and public attribution in Discover at 320 px.
+
+The next milestone is a live pilot with one partner that grants written publication permission and supplies a dated sample. Complete deployment checks and record direct rent and availability confirmations before publishing real units.
+
+## Staff moderation and property submission limits
+
+Added **Staff property review** with named operator accounts, sign-in, and a private moderation queue. Staff can inspect submitted evidence, verify or reject pending units, and withdraw verified units. Review history records the signed-in reviewer. The existing local operator CLI still works, and the browser rejects stale decisions with HTTP 409.
+
+Passwords are hashed with scrypt. Eight-hour HttpOnly sessions use digest storage and can be revoked by sign-out, password rotation, or disabling the account. Staff mutations check the configured browser origin. Shared SQLite counters limit public submissions and staff sign-in attempts. Public analysis and reviewed property listings remain available without staff access.
+
+All 58 API tests, Ruff checks, frontend lint, formatting, type checks, and the production build passed. Eight desktop and mobile Playwright regressions passed. A real browser smoke test verified sign-in, private evidence, review attribution, withdrawal, and session revocation on desktop and at 320 px. The normal local preview returned HTTP 401 with `Cache-Control: no-store` for an anonymous queue request.
+
+The normal preview has no staff accounts yet. A trusted local operator can create the first account with the masked staff CLI. Deployment still needs HTTPS, trusted proxy configuration, and production abuse monitoring. The next milestone is a verified pilot with an authorized listing source and field checks of asking rents and availability.
+
+## Moderated commercial property submissions
+
+Discover now has a **Commercial properties** panel and a submission form scoped to the current search. Owners and authorized brokers can submit a unit address, PIN code, coordinates, asking rent, size, availability and evidence link. Deposit, photo link and a consented business contact are optional. Pending or rejected submissions and private verification notes never appear in public results.
+
+The local SQLite store retains submissions and review history. The trusted operator CLI can inspect, verify, reject, and withdraw a unit. A partial unique index prevents concurrent duplicate submissions for the same normalized active unit address and PIN code. Public results show available properties reviewed in the past 30 days within the selected search boundary or device radius. Listing evidence and asking rent remain separate from area ranks.
+
+All 53 API tests, Ruff checks, frontend lint, formatting, type checks, and the production build passed. Ten desktop and mobile Playwright regressions passed. Both property browser tests passed again with the final accessibility regression assertion. The isolated live smoke test covered submission, approval with dated evidence, and withdrawal on desktop and at 320 px mobile. The normal Discover proxy returned an empty public list and correctly rejected an expired analysis reference.
+
+No authorized listing feed is connected. Actual properties require operator review. The next release milestone is authenticated staff moderation and abuse controls for public submissions, followed by a pilot with an authorized listing source.
+
+## Evidence-grounded questions in Discover
+
+Added **Ask about this analysis** below the map. Users can review why an area scored, compare two grid areas, find areas with fewer mapped competitors, and check which facts need a visit. Answers carry the dataset date and link to supporting OpenStreetMap records. A question about a different named place prompts a separate analysis. Dated empty data and missing map evidence have separate responses.
+
+The question endpoint uses an opaque reference to the exact returned analysis. The API holds at most 32 references per process, valid for up to 30 minutes. Ranked references also respect the existing source-age cutoff. Suggested questions and common phrasings use local routing. Groq classifies other typed questions. BizSpot derives scores, counts, text, and citations from the loaded map result.
+
+All 50 API tests, Ruff, ESLint, Prettier, TypeScript, and the production build passed. Ten desktop and mobile Playwright regressions passed. End-to-end checks compared real Pune cells with dated citations and showed Kalimpong's verified empty sample at 320 px. The local API proxy returned a dated Pune answer. The configured Groq integration interpreted a synthetic Hindi question and returned a grounded answer.
+
+Production authentication, deployment quotas, and cross-worker analysis references remain open. Field confirmation is still required for actual foot traffic, operating status, rent, and property availability. Next product milestone is verified property submissions with source evidence and review. Continue renewing map snapshots before the ranking cutoff.
+
+## December renewal of bundled map evidence
+
+Renewed all 125 preset windows and 126 custom-business windows from six checksum-verified regional extracts. The extract replication timestamp is 7 December 2026 at 02:51:20 IST. These datasets reach the seven-day ranking cutoff on 14 December 2026 at 02:51:20 IST. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
+
+| Extract | Preset windows | Custom windows | Ranked preset cells before / after |
+| --- | ---: | ---: | ---: |
+| Central | 36 | 36 | 249 / 249 |
+| Eastern | 30 | 30 | 167 / 167 |
+| North-Eastern | 23 | 23 | 112 / 112 |
+| Northern | 13 | 13 | 250 / 250 |
+| Southern | 15 | 15 | 615 / 615 |
+| Western | 8 | 9 | 215 / 216 |
+
+The nationwide catalog audit has ranked samples in 66 named district or division groups (previously 66). Ranked preset cells total 1,609, previously 1,608. Every preset place and category that previously supported rankings still supports them. Changes in ranked cell counts include Mumbai cafe 18 to 19. 12 preset windows have zero mapped observations and still show a dated, unranked result. The refresh preserved the separate Kalyan fallback and the custom-only Ralegan Siddhi window. The API package now includes the Kalyan attribution notice.
+
+All 46 API tests, Ruff checks, and four desktop and mobile Playwright regressions passed. All 375 preset HTTP analyses matched the bundled audit. All 126 custom bakery HTTP analyses loaded a renewed snapshot. Nearby Pune ranked 29 areas from the renewed fallback. Production browser checks showed Pune's 36 ranked café areas and Kalimpong's dated empty result through all four map appearances. The normal local Discover proxy returned the same renewed dataset for Pune. The rebuilt API wheel contains all 251 renewed snapshots and all three attribution notices.
+
+Field verification of business activity, customer counts, rents, and property availability remains open. Next product milestone is evidence-grounded Q&A for the current analysis. Continue snapshot renewal before the ranking cutoff. The original master prompt was read from the supplied attachment because the repository has no `docs/MASTER_PROMPT.md`.
+
+## Location Feasibility removed
+
+Removed the selected-area cost action, the standalone calculator page, and the cost-autofill API. Discover continues to show the shortlisted areas, map evidence and data dates, and supports photos, comparisons, On-Site Checks, and reports. Business-plan autofill remains available for location searches.
+
+The production web build, formatting, lint, and type checks passed. All 46 API tests and Ruff checks passed. All 12 targeted desktop and mobile browser cases passed across two runs. The two custom autofill cases reached the default timeout in the parallel run and passed in the sequential rerun. The Pune shortlist kept its evidence and both actions at desktop, mobile, and 320-pixel widths. The retired web page and API return 404, and the rebuilt API package excludes the calculator module. The active Discover proxy returned 36 ranked areas and a dated map source for a Pune café search.
+
+## Small-place coverage and verified empty snapshots
+
+Added 36 small-place samples in previously uncovered GeoNames districts or divisions across 14 states. The sample uses one fully covered window per district group and a positive catalog population up to 5,000. Population served only as the sampling criterion. The national audit now counts 125 preset sample places, with dated evidence in 116 named district or division groups. At least one local sample supports a ranking in 66 groups, up from 62.
+
+| Extract | New small-place windows | Ranked in at least one preset | Verified empty preset windows |
+| --- | ---: | ---: | ---: |
+| Central | 12 | 1 | 7 |
+| Eastern | 12 | 0 | 2 |
+| North-Eastern | 12 | 3 | 2 |
+
+Narendranagar and Hill Town each gained one ranked grocery area. Basar gained two grocery areas, and Murhari gained one pharmacy area. The remaining windows stay unranked. The Eastern extract also verified Kalimpong’s empty preset window, which the previous importer had omitted. Kalimpong’s existing custom snapshot stays available.
+
+The verified regional refresh keeps empty preset and custom snapshots with dates and attribution. The dashboard distinguishes a reviewed sample with zero mapped places from a source outage. Individual empty areas explain why they have no score.
+
+The six published Geofabrik checksums still matched the bundled extracts when checked on 3 December. The added samples use data dated 2 December 2026 at 02:28 IST and share the 9 December 2026 at 02:28 IST ranking cutoff. Renewal needs a newer upstream extract. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
+
+All 52 API tests and 38 desktop and mobile Playwright tests passed. Web lint, formatting, type checks, and the production build passed. All 375 bundled preset analyses matched the coverage audit. Browser checks showed one ranked grocery area in Narendranagar and a dated empty result in Kalimpong across all four map appearances. The local development proxy also returned the empty Kalimpong snapshot with zero ranked areas. The API wheel contains all 74 reviewed snapshot files, including the existing Kalimpong custom snapshot.
+
+**Next milestone.** Renew the regional batches when newer extracts are available. The next product milestone is a grounded Q&A workflow that uses the current analysis and cites its evidence. Field validation of mapped businesses, customer activity, and rent remains open.
+
+## Central coverage and Western evidence renewal
+
+Added 24 Central Zone preset and custom sample windows across Madhya Pradesh, Chhattisgarh, Uttar Pradesh, and Uttarakhand. Smaller places include Sanchi, Pachmarhi, Orchha, Chitrakoot Dham, and Bageshwar. The published Central extract matched MD5 `df91fa18f98911159f335c824ef1c794`. [Geofabrik Central Zone](https://download.geofabrik.de/asia/india/central-zone.html)
+
+Refreshed the existing Western preset samples for Kalyan, Mumbai, Pune, Nashik, and Igatpuri. Added preset coverage for Ahmedabad, Surat, and Vadodara and custom coverage for Ralegan Siddhi. Ralegan Siddhi still has no preset snapshot. The refreshed Mumbai snapshot has 1,033 mapped records and keeps 18 café, 24 pharmacy, and 26 grocery areas ranked. The Western extract matched MD5 `8d0431c89a3a3161dbe86115aabb3c6d`. Both extracts were current to 2 December 2026 at 02:28 IST. [Geofabrik Western Zone](https://download.geofabrik.de/asia/india/western-zone.html)
+
+The national audit now shows 88 preset sample places and bundled evidence in 79 of 761 named GeoNames district or division groups. At least one local sample supports a ranking in 62 groups, up from 45.
+
+| Place | State | Mapped preset records | Café ranked cells | Pharmacy ranked cells | Grocery ranked cells |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Bhopal | Madhya Pradesh | 228 | 1 | 11 | 3 |
+| Indore | Madhya Pradesh | 987 | 1 | 45 | 8 |
+| Ujjain | Madhya Pradesh | 36 | 0 | 2 | 1 |
+| Jabalpur | Madhya Pradesh | 98 | 1 | 0 | 1 |
+| Gwalior | Madhya Pradesh | 108 | 1 | 1 | 4 |
+| Satna | Madhya Pradesh | 16 | 0 | 0 | 0 |
+| Sanchi | Madhya Pradesh | 2 | 0 | 0 | 0 |
+| Pachmarhi | Madhya Pradesh | 13 | 2 | 0 | 2 |
+| Orchha | Madhya Pradesh | 4 | 0 | 0 | 0 |
+| Raipur | Chhattisgarh | 303 | 6 | 3 | 21 |
+| Bilaspur | Chhattisgarh | 117 | 1 | 0 | 4 |
+| Jagdalpur | Chhattisgarh | 23 | 0 | 0 | 0 |
+| Dhamtari | Chhattisgarh | 30 | 0 | 0 | 0 |
+| Mahasamund | Chhattisgarh | 16 | 0 | 0 | 0 |
+| Lucknow | Uttar Pradesh | 250 | 4 | 2 | 6 |
+| Varanasi | Uttar Pradesh | 308 | 1 | 2 | 16 |
+| Agra | Uttar Pradesh | 444 | 9 | 6 | 17 |
+| Prayagraj | Uttar Pradesh | 286 | 7 | 11 | 10 |
+| Mathura | Uttar Pradesh | 65 | 0 | 0 | 0 |
+| Chitrakoot Dham | Uttar Pradesh | 17 | 0 | 4 | 0 |
+| Dehradun | Uttarakhand | 192 | 2 | 8 | 14 |
+| Rishikesh | Uttarakhand | 120 | 0 | 3 | 4 |
+| Mussoorie | Uttarakhand | 31 | 1 | 0 | 2 |
+| Bageshwar | Uttarakhand | 9 | 0 | 0 | 0 |
+
+The new `preset_refresh_plan` groups configured preset snapshots by source and date and lists each batch’s rankable-until time. The default due window is two days and can be changed with `--refresh-within-days`. The baseline flagged Mumbai for 5 December at 05:30 IST. The renewed batch moves that deadline to 9 December at 02:28 IST. The other bundled preset groups share that deadline.
+
+All 51 API tests, Ruff lint and formatting, and six targeted desktop and mobile Playwright tests passed. All 264 bundled preset place-category results matched the audit. Browser checks verified Bhopal’s 11 ranked pharmacy areas and Sanchi’s unranked café view across all four map appearances with source attribution. The Bhopal bakery profile returned three ranked areas. The API wheel contains all 65 Central and Western candidate snapshots.
+
+**Next milestone.** Run another regional refresh before the shared 9 December deadline and expand sampling in rural districts with little dated evidence. Field validation of mapped businesses, customer activity, and rent remains open.
+
+## Repeatable regional refresh and Northern coverage
+
+Added `python -m bizspot.refresh_region` to check the publisher checksum and GeoJSON boundary, build preset and custom snapshots in one PBF scan, and prepare a combined candidate directory. The comparison report records the configured baseline, candidate ranks by preset, provenance, and the source's ranking eligibility deadline. Candidate output inherits the selected parent folder's permissions so other processes can open it on Windows.
+
+Ran the workflow on 13 local windows across Delhi, Haryana, Rajasthan, Chandigarh, Punjab, Himachal Pradesh, Jammu and Kashmir, and Ladakh. The extract was current to 2 December 2026 at 02:28 IST and matched the publisher MD5 `edfbf2e877d4769cf33b8ce8a529f7b4`. The source reaches the seven-day ranking age limit on 9 December 2026 at 02:28 IST. [Geofabrik Northern Zone](https://download.geofabrik.de/asia/india/northern-zone.html)
+
+Bundled 13 preset and 13 custom snapshots. The national audit now shows 61 preset sample places. Of the 761 named GeoNames district or division groups, 54 have bundled evidence and 45 have at least one ranked local sample. The previous audit recorded 33 groups with a ranked sample.
+
+| Place | State or union territory | Mapped preset records | Café ranked cells | Pharmacy ranked cells | Grocery ranked cells |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Delhi | Delhi | 806 | 15 | 11 | 26 |
+| Gurugram | Haryana | 307 | 1 | 14 | 7 |
+| Jaipur | Rajasthan | 648 | 7 | 16 | 18 |
+| Jodhpur | Rajasthan | 181 | 4 | 7 | 8 |
+| Ajmer | Rajasthan | 71 | 1 | 0 | 1 |
+| Chandigarh | Chandigarh | 328 | 4 | 4 | 13 |
+| Amritsar | Punjab | 158 | 1 | 3 | 5 |
+| Ludhiana | Punjab | 454 | 3 | 1 | 10 |
+| Shimla | Himachal Pradesh | 100 | 5 | 7 | 1 |
+| Palwal | Haryana | 69 | 0 | 2 | 0 |
+| Najafgarh | Delhi | 136 | 0 | 5 | 4 |
+| Srinagar | Jammu and Kashmir | 276 | 7 | 23 | 9 |
+| Leh | Ladakh | 78 | 2 | 2 | 3 |
+
+All 51 API tests, Ruff checks, and six targeted desktop and mobile map regressions passed. The refresh tests covered checksum mismatches, incomplete coverage boundaries, a single extraction pass, and cleanup after a failed candidate. The rebuilt Windows candidate opened in a separate process. All 183 preset API results matched the national audit. Playwright verified Delhi’s 15 ranked café areas and Palwal’s unranked café view with source attribution across all map appearances. The Delhi bakery profile returned 14 ranked areas. The API wheel includes the refresh command, the 26 Northern snapshots, and both attribution notices.
+
+**Next milestone.** Use the workflow on a Central Zone batch with smaller places and refresh existing samples before their ranking deadlines. District-wide field verification, customer activity, and rent are still open.
+
+## Eastern Zone evidence and nearby search coverage
+
+Audited 18 local windows across Bihar, Jharkhand, Odisha, and West Bengal. The API bundles 17 preset snapshots and 18 custom snapshots. Kalimpong had no mapped preset records and stays unranked for presets with the snapshot-only API. The extract was current to 2 December 2026 at 02:28 IST. The PBF matched Geofabrik's published MD5 `d3c4c4403542b2e97e680006ef3abe8f`, and the extract polygon contains every selected evidence window. [Geofabrik Eastern Zone](https://download.geofabrik.de/asia/india/eastern-zone.html)
+
+The national audit now counts 48 bundled preset sample places. Of 761 named GeoNames district or division groups, 42 have at least one bundled sample and 33 have at least one ranked sample. Before this refresh, 23 had a ranked sample.
+
+| Place | State | Mapped preset records | Café ranked cells | Pharmacy ranked cells | Grocery ranked cells |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Kolkata | West Bengal | 529 | 12 | 20 | 15 |
+| Durgapur | West Bengal | 41 | 0 | 0 | 2 |
+| Kalimpong | West Bengal | 0 | 0 | 0 | 0 |
+| Bolpur | West Bengal | 25 | 1 | 1 | 2 |
+| Bhubaneswar | Odisha | 230 | 0 | 10 | 12 |
+| Cuttack | Odisha | 213 | 3 | 0 | 5 |
+| Puri | Odisha | 42 | 0 | 0 | 0 |
+| Konarka | Odisha | 14 | 0 | 0 | 0 |
+| Koraput | Odisha | 20 | 0 | 0 | 0 |
+| Ranchi | Jharkhand | 191 | 4 | 9 | 16 |
+| Jamshedpur | Jharkhand | 71 | 1 | 0 | 6 |
+| Deoghar | Jharkhand | 68 | 0 | 0 | 1 |
+| Patna | Bihar | 360 | 11 | 13 | 13 |
+| Gaya | Bihar | 80 | 3 | 1 | 2 |
+| Madhubani | Bihar | 31 | 0 | 0 | 0 |
+| Bodh Gaya | Bihar | 68 | 1 | 2 | 1 |
+| Rajgir | Bihar | 8 | 0 | 0 | 0 |
+| Phulbani | Odisha | 5 | 0 | 0 | 0 |
+
+Nearby searches can use the covered part of a dated snapshot during a live provider outage. The requested radius and map grid stay intact. A cell needs complete snapshot coverage within 600 metres of its centre before the existing freshness and scoring checks apply. The dashboard and printable report flag partial coverage. The selected area explains when it falls outside full coverage.
+
+The public 5 km Pune test returned 17 ranked café areas and left 18 cells outside full local coverage unranked. Bhubaneswar returned 10 pharmacy and 12 grocery rankings. The Kolkata bakery profile returned three ranked areas. All 144 bundled preset place-category results matched the snapshot-only API.
+
+All 47 API tests and Ruff lint passed. Playwright covered 38 desktop and mobile cases across the full run and the corrected nearby-test rerun. The real browser checks verified Bhubaneswar’s source attribution and Pune’s coverage note in all four map appearances and in the printable report. The normal local dashboard proxy also returned the 17 ranked Pune results after the API reload. The API wheel contains all 35 new snapshots and both attribution notices. ESLint, Prettier, TypeScript, and the production build passed.
+
+**Next milestone.** Make the checksum, boundary checks, batch import, and coverage comparison repeatable across regions. Use that workflow for a Northern Zone sample and refresh current snapshots before they age out of ranking eligibility. On-Site Checks are still needed for mapped businesses, customer activity, and rent.
+
+## Southern Zone evidence refresh
+
+Bundled dated preset and custom snapshots for 15 local windows across Andhra Pradesh, Karnataka, Kerala, Puducherry, Tamil Nadu, and Telangana. This batch includes smaller places such as Araku Valley, Madikeri, Munnar, and Kodaikanal. Every window fits inside the extract's verified coverage polygon. The extract was current to 2 December 2026 at 02:28 IST and matched the published MD5 `15b2b9d2a811a9c5fa7deef268fe7fbc`. [Geofabrik Southern Zone](https://download.geofabrik.de/asia/india/southern-zone.html)
+
+The national audit now counts 31 preset sample locations. Of the 761 named GeoNames district or division groups, 27 have bundled samples and 23 have at least one ranked sample. Before this refresh, nine had a ranked sample. Counts represent local map windows.
+
+| Place | State or union territory | Mapped preset records | Café ranked cells | Pharmacy ranked cells | Grocery ranked cells |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Bengaluru | Karnataka | 2420 | 54 | 49 | 54 |
+| Mysuru | Karnataka | 457 | 21 | 19 | 23 |
+| Madikeri | Karnataka | 41 | 1 | 4 | 1 |
+| Kochi | Kerala | 757 | 10 | 9 | 24 |
+| Munnar | Kerala | 53 | 2 | 1 | 5 |
+| Kalpatta | Kerala | 119 | 0 | 0 | 11 |
+| Chennai | Tamil Nadu | 824 | 17 | 18 | 17 |
+| Coimbatore | Tamil Nadu | 610 | 14 | 24 | 28 |
+| Kodaikanal | Tamil Nadu | 43 | 0 | 3 | 1 |
+| Thanjavur | Tamil Nadu | 192 | 3 | 8 | 7 |
+| Hyderabad | Telangana | 788 | 24 | 24 | 42 |
+| Warangal | Telangana | 366 | 4 | 16 | 11 |
+| Visakhapatnam | Andhra Pradesh | 129 | 0 | 3 | 0 |
+| Araku Valley | Andhra Pradesh | 10 | 0 | 0 | 0 |
+| Puducherry | Puducherry | 482 | 9 | 23 | 31 |
+
+All 47 API tests and Ruff checks passed. All 93 preset place-category results matched the snapshot-only API. The Bengaluru bakery profile returned 54 ranked areas. Desktop and mobile Playwright checks verified Bengaluru's 54 ranked café areas and Araku Valley's unranked café view, both with source dates and links. The API wheel contains the 30 new snapshot files and both attribution notices.
+
+**Remaining work.** Add and audit an Eastern Zone sample in underrepresented districts, with smaller places included. Plan repeatable refreshes before the current evidence ages out of ranking eligibility. On-Site Checks are still needed for mapped businesses, customer activity, and rent.
+
+## Map evidence across all appearances
+
+MapLibre layers now initialize when the style is ready. The area grid and place markers can render while street, satellite, or terrain tiles are still loading. The appearance selector preserves the current map view and does not repeat the analysis. Competitor, customer-place, and transit views keep a lighter area grid that users can still select. The selected area has a high-contrast outline, and OpenStreetMap evidence stays credited on every appearance.
+
+All 38 Playwright checks passed across desktop and mobile. The regression delayed satellite tiles, opened the same competitor marker over all four appearances, and selected an area from the Competitors view. A separate browser smoke check showed real Pune café evidence with 36 ranked areas and 106 mapped competitors. Street, satellite, and terrain providers returned live tiles on desktop, and satellite returned live tiles on mobile. ESLint, Prettier, TypeScript, and the production build passed.
+
+## District coverage audit and North-Eastern snapshots
+
+On 2 December 2026, added `python -m bizspot.audit_coverage` to inventory searchable places and replay the app's preset scoring rules against its configured offline snapshots. The report shows 549,061 places across 36 named states and union territories, with 761 named GeoNames district or division groups. Of those groups, 12 contain a bundled preset sample and nine have at least one ranked sample. Before the refresh, three had a ranked sample. The audit keeps the 2,719 places without a district label in separate rows. Each score represents a local map window.
+
+Bundled preset and custom snapshots for 11 places across seven North-Eastern states. All evidence windows were checked against the provider's coverage polygon. The source timestamp was 2 December 2026 at 02:28 IST, and the PBF matched the published MD5 `be10c8f643c0a154cbee1a1d01aa630d`. [Geofabrik North-Eastern Zone](https://download.geofabrik.de/asia/india/north-eastern-zone.html)
+
+| Place | Mapped preset records | Café ranked cells | Pharmacy ranked cells | Grocery ranked cells |
+| --- | ---: | ---: | ---: | ---: |
+| Guwahati | 638 | 19 | 27 | 22 |
+| Dibrugarh | 52 | 0 | 0 | 0 |
+| Shillong | 138 | 12 | 4 | 11 |
+| Cherrapunjee | 10 | 0 | 0 | 1 |
+| Imphal | 111 | 1 | 4 | 1 |
+| Aizawl | 32 | 0 | 0 | 1 |
+| Agartala | 40 | 0 | 0 | 3 |
+| Kohima | 43 | 0 | 0 | 0 |
+| Khonoma | 2 | 0 | 0 | 0 |
+| Itanagar | 20 | 0 | 2 | 0 |
+| Ziro | 13 | 0 | 0 | 0 |
+
+All 47 API tests and Ruff checks passed. All 48 bundled preset place-category combinations matched the snapshot-only API. The Guwahati bakery profile returned 19 ranked areas from the custom snapshot. Desktop and mobile Playwright checks verified the source links and the ranked Guwahati and unranked Khonoma café views. Ralegan Siddhi remained unranked with the snapshot-only API. The API wheel contains the audit module, all 22 regional snapshots, and both attribution notices.
+
+The audit runs offline with the same loader, timestamp rules, and category scoring as the API. It uses GeoNames labels as grouping keys and suggests a catalog place to sample in groups without a ranked result. The report excludes live evidence and keeps custom profiles out of the preset totals.
+
+**Remaining work.** Wider dated coverage depends on additional verified extracts. On-Site Checks are still needed to assess mapped businesses, operating status, customer activity, and rent. The next milestone is a Southern Zone sample across underrepresented districts, including smaller places, followed by the same audit.
+
+## Dashboard search cleanup
+
+Added type-ahead place suggestions with district labels and keyboard selection. Place search stays full width on phones and preserves the current selection during typing. The dashboard shows saved On-Site Checks after the first save and opens source details from **About the data**. The previous production build, lint, type and format checks, and all 36 browser tests passed. A live Pune search returned and selected a real catalog entry.
+
+## Map appearances and street photos
+
+Added Streets, Satellite, Terrain and Evidence only appearances. The map retains the chosen appearance when the place or search bounds change. Evidence filters remain available on top of the selected background. Users can pick a point or open photos from a shortlisted area or marker. The dialog shows nearby processed public KartaView images with browsing, zoom and pan, capture dates where available, distance and attribution. A key-free Google Maps link opens interactive Street View where Google has coverage.
+
+All 46 API tests and 34 desktop and mobile browser checks passed, along with Ruff, ESLint, Prettier, TypeScript, and the production build. Satellite and terrain rendered real tiles on desktop and mobile. The live lookup returned 12 photos for the Bengaluru test spot and two for the Delhi spot. A real Bengaluru photo rendered in the viewer and supported zoom, drag and next-photo navigation. A Pune test spot returned an empty result.
+
+## Custom business ideas and map views
+
+The dashboard accepts custom business ideas through plan autofill. Groq proposes directly comparable OpenStreetMap business types and customer-place indicators, then the app validates the criteria. Users can edit the customer-place types before analysis. The map offers Overview, Ranked areas, Competitors, Customer places, and Public transit, with optional street tiles. The analysis preserves its evidence eligibility rules and uses live or dated snapshot records for custom businesses. A compatible custom snapshot keeps the original local map tags so different business ideas can be evaluated against the same source.
+
+Built eight custom snapshots from the checksum-verified Geofabrik Western Zone extract dated 1 December 2026 at 02:56 IST. The cities are Ahmedabad, Igatpuri, Kalyan, Mumbai, Nashik, Pune, Surat, and Vadodara. Replayed bakery, hair salon, gym, and bicycle repair criteria against all eight locations. Through the dashboard API, Groq mapped a Pune bicycle-repair plan to shop=bicycle with campuses and offices as customer indicators. The dated fallback returned seven comparable mapped businesses and seven ranked areas.
+
+All 44 API tests and 32 desktop and mobile Playwright checks passed, along with Ruff, ESLint, Prettier, TypeScript, and the production build. Real map views were checked at both widths. The API wheel includes the eight custom snapshots and attribution.
+
+## On-Site Check workflow
+
+Added a field checklist to selected map areas, including unranked areas. It records the visit date and time in IST, observed customer locations and similar businesses, timed foot traffic, sourced asking-rent quotes, and notes for map discrepancies. A check is editable and saved per area and category in the current browser. **Saved On-Site Checks** shows those records from the dashboard even when the original nearby grid is no longer available. The selected area’s printable report labels it as a visitor observation and shows the map dataset date used for comparison.
+
+All 39 API tests and 30 Playwright checks passed. The final desktop and mobile checks also verified saved history after reload without a new analysis and reports for two separate areas. Ruff, ESLint, Prettier, TypeScript, and the production build passed. A test PDF included a synthetic visit.
+
+Physical visits across ranked and unranked areas and the resulting review of anchor assumptions remain pending.
+
+## Western Zone evidence refresh
+
+The PBF importer now refreshes a group of GeoNames places in one pass. It stages the snapshots and a coverage report together, then publishes them in a new directory. The report uses the API's current ranking rules and includes the source dates, evidence bounds, and counts by place and category.
+
+The Geofabrik Western Zone extract matched its published checksum. Its coverage polygon contains all four evidence windows. The extract was current to 1 December 2026 at 02:56 IST.
+
+| Place | Mapped records | Café ranked cells | Pharmacy ranked cells | Grocery ranked cells |
+| --- | ---: | ---: | ---: | ---: |
+| Pune | 1,052 | 36 | 28 | 34 |
+| Nashik | 278 | 4 | 1 | 0 |
+| Igatpuri | 12 | 0 | 0 | 2 |
+| Ralegan Siddhi | 0 | 0 | 0 | 0 |
+
+There are 72 cells per place and category. Pune, Nashik, and Igatpuri now have bundled snapshots. Ralegan Siddhi remains searchable and has no snapshot because the extract contained zero supported records in its evidence window. The snapshot-only API leaves its grid unranked. Wider evidence coverage and physical visits remain open.
+
+The snapshot-only API matched the audit in all 12 place and category combinations and still loaded Kalyan and Mumbai. The API wheel contains the snapshots and attribution notice. All 39 API tests and 28 desktop and mobile Playwright checks passed, along with Ruff, ESLint, Prettier, TypeScript, and the production build. Playwright used full Chromium after the Windows headless shell timed out opening pages.
+
+## Location Feasibility from the shortlist
+
+Choose **Check this area's costs** to open a location-specific estimate for the selected area within the dashboard. It keeps the map score or unranked status and the source date visible. The business-plan rent budget stays separate from the proposed rent. The estimate shows a break-even sales target even with no forecast, then compares monthly outcomes after expected sales are entered. It flags an over-budget rent and shows what rent the business could cover when the estimate falls short. Users can return to the same shortlist to check another area.
+
+Desktop and mobile checks verified the break-even target with no sales forecast, the rent-budget comparison, the adjusted monthly loss and the switch to unranked evidence.
+
+## Cost calculator and dashboard forms
+
+The Cost calculator replaces Stress test in navigation. It can fill editable figures from a cost and sales note via Groq, then calculate monthly profit, daily break-even sales and maximum monthly rent from the six assumptions. Manual entry and the example work without Groq. The dashboard keeps the selected location in place during search, gives blank fields examples, and aligns the business-plan actions with the form.
+
+All 36 API tests, lint, formatting, type checking and the production build passed. A live Groq request through the web app filled all six figures from an example note. Desktop and mobile browser checks passed for the location switch, partial cost autofill and manual fallback.
+
+## Current location and nearby areas
+
+The dashboard can show a browser-provided location and find recommended areas within an adjustable 1–5 km radius. The default is 3 km. Plan autofill selects **My location** when the plan leaves the place blank and the user has allowed browser location access. An explicitly chosen search result stays selected when the plan has no place. Named places retain their own analysis mode. A location mentioned but unresolved in a business plan needs confirmation, and a denied or too-approximate position can be replaced by manual search. Nearby rankings use the same evidence rules and can use dated snapshots with full coverage.
+
+A browser smoke test with a simulated Mumbai position produced 17 scored café areas within 3 km from 758 mapped records in the dated snapshot. It displayed the location marker and approximate distances. All 30 API tests, lint, type checking and the production build passed. Desktop and mobile browser checks confirmed nearby autofill of device coordinates, the adjustable radius, and manual search after denied permission.
+
+The default-location follow-up passed eight desktop and mobile browser checks covering blank plans, named places, ambiguous names, and denied permission. The Groq request now allows up to 12 seconds for a response.
+
+## Groq business-plan autofill
+
+The requirements endpoint can use Groq structured outputs to fill editable dashboard filters. The API validates the response and resolves a mentioned place only when the India catalog finds a unique match. Location scoring continues to use the existing evidence pipeline. With no API key or an unavailable or invalid Groq response, the API uses local extraction.
+
+A live Groq call through the dashboard API successfully filled a Pune café plan with INR 8 lakh investment, INR 27,000 monthly rent, students as customers, 650 sq ft, optional parking and wheelchair access. All 22 API tests and 16 desktop and mobile browser checks passed. Lint, formatting, type checking and the production build passed.
+
+## Nationwide rural and district search
+
+- Built a read-only SQLite catalog from the GeoNames India export dated 1 December 2026. Search now covers 549,061 populated places in all 36 states and union territories, with administrative labels for 546,342 places. All 7,321 previous IDs are present.
+- Place search and PDF reports show district or division context where the source provides it. Users can narrow repeated names with a district or state. Ambiguous text leaves the location open for selection.
+- Scoring still requires recent local OpenStreetMap evidence. Nationwide evidence refresh and district-level scoring coverage remain open.
+
+The catalog passed SQLite integrity checks. All 14 API tests and 16 desktop and mobile browser checks passed. The production build passed, and the API wheel contains the database and attribution. Real browser checks found Khonoma in Nagaland and distinguished two same-name Rampur results in Shimla on mobile. Khonoma's live evidence was unavailable, so the dashboard left its grid unranked. The existing Mumbai snapshot still returned 1,032 mapped records and 18 scored café areas.
+
+## Evidence-backed report milestone
+
+The dashboard now opens a printable report from the current analysis. It includes up to six ranked areas, the selected area’s scoring factors and linked example records, the evidence source and license, the dataset and retrieval dates in IST, and the scoring version. It preserves unranked and unavailable states. Use **View report** and **Print or save PDF** to export from the browser.
+
+Desktop and mobile checks used the bundled Mumbai café data. The exported A4 PDF contained the six leading areas, source dates, and clickable source links. Browser fixtures also covered unavailable evidence and reopening the analysis. Twelve API tests and sixteen browser checks passed. Worker preparation now skips unchanged files, which avoids a Windows file lock when running a build alongside the dev server.
+
+Field verification, wider dated data coverage, and verified property workflows remain open.
+
+## India-first dashboard and ranking update
+
+- The dashboard opens with no city selected. Choose a city or town and business category before running an analysis.
+- The shortlist focuses on scored areas, using nearby named map records where available. It explains when evidence is missing and shows the source date.
+- The v2 grid requires a potential customer location and a similar mapped business within 600 m of each ranked area’s centre. Zero recorded similar businesses leaves that area unranked.
+
+The dated Mumbai snapshot contains 1,032 mapped records. Its v2 results rank 18 café areas, 24 pharmacy areas and 26 grocery areas. The dated Kalyan snapshot ranks two grocery areas and leaves café and pharmacy areas unranked. The live API attempt for Pune at this milestone returned no evidence. Place search was verified in Pune, Kochi, Guwahati, Srinagar and Port Blair. Field validation is pending.
+
+Twelve API tests and fourteen Playwright checks passed. Desktop and mobile smoke checks used the real location and analysis APIs and confirmed Mumbai’s 18 scored café areas.
+
+## India-wide location milestone
+
+- Added offline search for 7,321 GeoNames cities and towns across 36 states and union territories.
+- Generalized the API, grid, map, evidence caching, and snapshot import to the selected Indian place.
+- The public live Overpass endpoints tested here timed out. The bundled Kalyan and Mumbai snapshots support real analysis. Elsewhere, grids remain unranked when recent evidence is sparse or unavailable.
+- Place search, the public evidence endpoint, and snapshot import require no paid API key.
+
+- Under the original v1 rules, desktop and mobile Mumbai smoke tests used 1,032 mapped records and ranked 36 café cells. Eleven API tests and fourteen desktop and mobile Playwright checks passed. The Next.js build, lint, type, and formatting checks passed.
+
+## Decision tools milestone
+
+The financial stress test now compares a base month with slower sales and higher rent. All amounts are calculated in paise. Stressed sales are rounded down to whole transactions. Break-even sales divide fixed costs by the contribution per sale and round up. Unreachable break-even is shown when no positive sales volume can cover the costs. The calculator uses the figures entered on the page, and its example is illustrative.
+
+Verification covered 8 API tests and 12 Playwright checks, plus a production build, type checking, lint, and formatting. The desktop and mobile smoke checks produced Rs 15,400 in modeled monthly operating profit after a 20% sales drop and 10% rent increase.
+
+The data-source guide documents keyless options for India-wide analysis. Local field verification and verified property workflows remain open.
+
+## Intelligence milestone
+
+- Added a side-by-side comparison for two Kalyan grid cells with suitability, rank, evidence coverage, confidence, and factor scores.
+- Added local scenarios that double the weight of customer anchors, mapped competition, or public transit. Users can compare scenario and baseline results, then select the corresponding cell on the map.
+- Fixed selection synchronization. A map or comparison selection outside the first six results now appears in the main location list.
+
+### Snapshot coverage audit
+
+The bundled OpenStreetMap snapshot was dated 1 December 2026 at 02:56 IST. The original v1 audit replayed all three categories against its 159 records. There was no mapped office or verified rental evidence in the returned dataset.
+
+| Category | Ranked cells out of 72 | Mapped competitors in the snapshot | Ranked cells with transit evidence |
+| --- | ---: | ---: | ---: |
+| Café | 6 | 5 | 4 |
+| Pharmacy | 39 | 1 | 6 |
+| Grocery | 13 | 2 | 4 |
+
+The pharmacy profile ranked more cells with 125 mapped healthcare records as potential anchors. One mapped pharmacy provides thin competition evidence. The counts describe the snapshot and can miss businesses on the ground.
+
+### Verification
+
+- The production build, ESLint, TypeScript, and Prettier passed.
+- Eight API tests and eight Playwright checks passed across desktop and mobile projects. Browser regression fixtures verified local recalculation, unranked cells, unavailable rent, and map/list synchronization without another analysis request.
+- Desktop and mobile smoke tests with the bundled snapshot confirmed that doubling customer-anchor weight moved café cells C3 and C6 from ranks 1 and 2 to 5 and 6.
+
+### Remaining work
+
+Field verification is pending. Sample ranked and unranked cells for each category. Record the date, cell ID, observed anchors and competitors, closure or duplicate reports, and the source or survey method. Review category definitions and scoring assumptions after those checks. Additional decision tools are tracked in the roadmap.
+
+---
+
+# Foundation milestone
+
+## Delivered
+
+- Next.js and Tailwind landing page and responsive MapLibre dashboard.
+- Local requirements extraction with confirmation, three Kalyan profiles, and the 72-cell scoring grid.
+- Source evidence, confidence, map markers, and provider-outage and verified-listings empty states.
+- OpenStreetMap adapter, timestamped snapshot support, optional PostGIS Compose service, Alembic migration, and CI configuration.
+
+## Verification
+
+- Eight Pytest checks cover parsing, validation, scoring, stale data, duplicates, outage handling, and snapshot identity.
+- Four Playwright desktop and mobile tests cover the prompt handoff, requirement review, map worker, cell evidence, and retry. Browser fixtures are isolated from pilot data.
+- Next.js production build, TypeScript, ESLint, Prettier, and Ruff passed. The production npm audit reported zero advisories.
+- Alembic emitted the migration SQL. The local Docker daemon was unavailable for a live migration.
+- Live Overpass requests failed from this environment. The app’s fallback uses Geofabrik’s OpenStreetMap Western Zone extract, verified against its published checksum. The snapshot’s replication time is 1 December 2026 at 02:56 IST. An API run under the original v1 rules returned 159 mapped records and ranked 6 café, 39 pharmacy, and 13 grocery cells.
+
+## Commands run
+
+- Ran Pytest, Ruff lint and format checks, Alembic offline SQL generation, and Uvicorn.
+- Installed from the npm lockfile. Ran Next.js build and dev, ESLint, Prettier, TypeScript, Playwright, and the npm production audit.
+- Verified the regional file checksum, ran the local import, and submitted an analysis for each category through the web proxy.
