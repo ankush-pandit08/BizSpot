@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from bizspot import locations
 from bizspot.audit_coverage import audit_coverage
 from bizspot.locations import evidence_bounds, get_location
-from bizspot.provider import EXTRACT_URL, OverpassProvider, build_query
+from bizspot.provider import EXTRACT_URL, OverpassProvider, build_query, custom_snapshot_digest
 
 NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
@@ -27,14 +27,18 @@ def make_catalog(path):
         """)
 
 
-def write_snapshot(path, id_, age_days):
+def write_snapshot(path, id_, age_days, *, custom=False, empty=False):
     place = get_location(id_)
     bounds = evidence_bounds(place)
     lon, lat = place.center
     payload = {
         "retrieved_at": NOW.isoformat(),
         "provider_url": EXTRACT_URL,
-        "query_sha256": hashlib.sha256(build_query(bounds).encode()).hexdigest(),
+        "query_sha256": (
+            custom_snapshot_digest(bounds)
+            if custom
+            else hashlib.sha256(build_query(bounds).encode()).hexdigest()
+        ),
         "payload": {
             "osm3s": {"timestamp_osm_base": (NOW - timedelta(days=age_days)).isoformat()},
             "elements": [
@@ -55,6 +59,8 @@ def write_snapshot(path, id_, age_days):
             ],
         },
     }
+    if empty:
+        payload["payload"]["elements"] = []
     path.write_text(json.dumps(payload), encoding="utf-8")
 
 
@@ -63,6 +69,7 @@ def test_coverage_keeps_catalog_search_and_ranked_samples_distinct(tmp_path, mon
     make_catalog(catalog)
     monkeypatch.setattr(locations, "CATALOG_PATH", catalog)
     monkeypatch.setenv("BIZSPOT_SNAPSHOT_DIR", str(tmp_path))
+    monkeypatch.setenv("BIZSPOT_CUSTOM_SNAPSHOT_DIR", str(tmp_path / "no-custom"))
     monkeypatch.setenv("BIZSPOT_SNAPSHOT_PATH", str(tmp_path / "no-legacy.json"))
     write_snapshot(tmp_path / "1.json", 1, 2)
     write_snapshot(tmp_path / "3.json", 3, 8)
@@ -125,3 +132,37 @@ def test_coverage_keeps_catalog_search_and_ranked_samples_distinct(tmp_path, mon
     )
     after = audit_coverage(provider, as_of=deadline + timedelta(seconds=1))
     assert after["preset_refresh_plan"]["batches"][1]["status"] == "expired"
+
+
+def test_custom_refresh_plan_validates_files_and_includes_dated_empty_and_custom_only_places(
+    tmp_path, monkeypatch
+):
+    catalog = tmp_path / "places.sqlite3"
+    make_catalog(catalog)
+    monkeypatch.setattr(locations, "CATALOG_PATH", catalog)
+    provider = OverpassProvider()
+    provider.snapshot = tmp_path / "no-legacy.json"
+    provider.snapshot_dir = tmp_path / "preset"
+    provider.snapshot_dir.mkdir()
+    provider.custom_snapshot_dir = tmp_path / "custom"
+    provider.custom_snapshot_dir.mkdir()
+    write_snapshot(provider.snapshot_dir / "1.json", 1, 2)
+    write_snapshot(provider.custom_snapshot_dir / "2.json", 2, 6, custom=True, empty=True)
+    write_snapshot(provider.custom_snapshot_dir / "3.json", 3, 8, custom=True)
+    write_snapshot(provider.custom_snapshot_dir / "4.json", 4, 2)  # Preset fingerprint.
+    write_snapshot(provider.custom_snapshot_dir / "5.json", 5, -1, custom=True)
+    (provider.custom_snapshot_dir / "9001.json").write_text("unknown", encoding="utf-8")
+
+    report = audit_coverage(provider, as_of=NOW)
+    assert report["summary"]["places_with_snapshot_files"] == 1
+    plan = report["custom_refresh_plan"]
+    assert plan["lookahead_days"] == 2
+    assert plan["unknown_snapshot_ids"] == [9001]
+    assert plan["unavailable_snapshot_ids"] == [4, 5]
+    expired, due = plan["batches"]
+    assert expired["status"] == "expired"
+    assert [place["id"] for place in expired["locations"]] == [3]
+    assert due["status"] == "due"
+    assert due["provider_url"] == EXTRACT_URL
+    assert due["rankable_until"] == (NOW + timedelta(days=1)).isoformat()
+    assert due["locations"] == [{"id": 2, "name": "Other Town", "region": "Region A"}]

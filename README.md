@@ -9,6 +9,7 @@ Requires Node.js 24 LTS, npm, and Python 3.12 or newer. A database is optional f
 ```powershell
 python -m venv .venv
 & ./.venv/Scripts/python.exe -m pip install -e './apps/api[dev]'
+$env:BIZSPOT_OVERPASS_FALLBACK_URL = 'https://ovp.dresel.systems/api-as/interpreter'
 & ./.venv/Scripts/python.exe -m uvicorn bizspot.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -20,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open [BizSpot AI](http://localhost:3000) and [API docs](http://127.0.0.1:8000/docs). Set `$env:BIZSPOT_DATA_MODE = "snapshot"` before starting the API to test with bundled city snapshots. In the default mode the API first tries live evidence and falls back to a snapshot for the selected place. Next.js forwards the seven public BizSpot API routes to the local server.
+Open [BizSpot AI](http://localhost:3000) and [API docs](http://127.0.0.1:8000/docs). Set `$env:BIZSPOT_DATA_MODE = "snapshot"` before starting the API to test with bundled city snapshots. In the default mode the API tries live evidence, then a dated snapshot. The example enables Dresel Asia as a free, low-volume backup after a primary failure. Review its fair-use and privacy terms before using the same setting on another deployment. [Map providers](docs/DATA_SOURCES.md) Next.js forwards the seven public BizSpot API routes to the local server.
 
 The optional environment variables are listed in [.env.example](.env.example). Set API variables in the API terminal and web variables in the web terminal or `apps/web/.env.local`. For PostGIS, set a local `POSTGRES_PASSWORD` and a matching `DATABASE_URL` in the terminal, then run `docker compose up -d postgres`. Use `postgresql+psycopg://bizspot:<url-encoded-password>@127.0.0.1:5432/bizspot` as the URL and apply the migration from `apps/api` with `python -m alembic upgrade head` in the virtual environment.
 
@@ -190,7 +191,9 @@ After an analysis, optionally select an area and choose **View report**. The pre
 
 ## On-Site Checks
 
-Run an analysis, select an area, and choose **On-Site Check**. Record an in-person visit in IST, including observed places, a timed foot-traffic count, an asking-rent quote and its source, or notes on missing, closed, or duplicate places. The latest saved check stays in the current browser for that area and category. After the first save, open **Saved On-Site Checks** to review prior observations without running a new analysis. Select the same area and choose **View report** to print or save the check alongside the map evidence.
+Run an analysis, select an area, and choose **On-Site Check**. Record an in-person visit in IST, including observed places, a timed foot-traffic count, an asking-rent quote and its source, or notes on missing, closed, or duplicate places. The latest saved check stays in the current browser for that area and category. After the first save, open **Saved On-Site Checks** to review prior observations without running a new analysis. Edits keep the map date and mapped counts saved with the original check. Choose **Start a new check** to record a later visit against the current analysis. Select the same area and choose **View report** to print or save the check alongside the current map evidence.
+
+Open **Saved On-Site Checks** and choose **Download checks (CSV)** to review visits in a spreadsheet. The download includes visit times in IST, original map dates and counts, observations, and any notes saved in the browser. Missing values appear as blanks and recorded zeros are kept.
 
 ## Check the build
 
@@ -200,7 +203,7 @@ Run an analysis, select an area, and choose **On-Site Check**. Record an in-pers
 
 ## Refresh dated map evidence
 
-Run `python -m bizspot.refresh_region` with a PBF, its publisher checksum and boundary, and the selected GeoNames IDs. Review the preset and custom candidates and their comparison report before publishing. Run `python -m bizspot.audit_coverage --output district-coverage.json` to see searchable places by district and where bundled preset evidence can support rankings. The report includes upcoming preset refresh deadlines. [Verified refresh instructions](docs/DATA_SOURCES.md#prepare-a-verified-regional-refresh) · [District audit instructions](docs/DATA_SOURCES.md#audit-district-level-scoring-coverage)
+Run `python -m bizspot.refresh_region` with a PBF, its publisher checksum and boundary, and the selected GeoNames IDs. Review the preset and custom candidates and their comparison report before publishing. Run `python -m bizspot.audit_coverage --output district-coverage.json` to see searchable places by district and where bundled preset evidence can support rankings. The report includes separate refresh deadlines for preset and custom-business snapshots. Pass it to `refresh_region --renew-from-audit` to renew the same windows from a newer extract. [Verified refresh instructions](docs/DATA_SOURCES.md#prepare-a-verified-regional-refresh) · [District audit instructions](docs/DATA_SOURCES.md#audit-district-level-scoring-coverage)
 
 ## What the scores use
 

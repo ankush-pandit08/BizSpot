@@ -3,10 +3,13 @@
 | Source | Use | Attribution and limits |
 | --- | --- | --- |
 | [OpenStreetMap via Private.coffee Overpass](https://overpass.private.coffee/) | Bounded query around the selected place for mapped businesses, schools, offices, healthcare and transit | [OpenStreetMap contributors, ODbL 1.0](https://www.openstreetmap.org/copyright). The operator permits commercial use and asks clients to limit concurrency and identify themselves. No registration or API key is required. |
+| [OpenStreetMap via Dresel Asia Overpass](https://ovp.dresel.systems/en/) | Backup for the same bounded searches across India | ODbL 1.0. Free, with no API key. The operator permits commercial use under its fair-use policy. Use for low-volume traffic. [Provider FAQ](https://ovp.dresel.systems/en/faq.html) |
 | [Geofabrik’s Western Zone extract](https://download.geofabrik.de/asia/india/western-zone.html) | Dated OpenStreetMap source for offline subsets in Kalyan, Pune, Nashik, and Igatpuri | OpenStreetMap contributors, ODbL 1.0. The regional file supplies the OSM replication date. Snapshots retain supported tags and names. |
 | [OpenStreetMap standard raster tiles](https://operations.osmfoundation.org/policies/tiles/) | Low-volume, interactive development basemap | Visible attribution, browser Referer and HTTP caching. No bulk or offline tile downloads. Automated tests intercept all tiles. Review capacity and configure a suitable tile provider and matching attribution before a public rollout. |
 
-The provider deduplicates requests for the same location, permits at most two distinct live queries in flight per process, caches successful evidence for six hours, and waits three minutes after a failed request. Only fixed geographical bounds and OSM tags reach it. The response includes importer time, provider dataset timestamp, queried extent, sample size, and an OSM entity link for each place. The date a business last existed or was visited is unknown.
+The API deduplicates matching searches, handles up to two live searches at a time per process, caches successful evidence for six hours, and waits three minutes before retrying a search whose live requests failed. Only fixed geographical bounds and OSM tags reach it. The response includes importer time, provider dataset timestamp, queried extent, sample size, and an OSM entity link for each place. The date a business last existed or was visited is unknown.
+
+The local pilot example sets `BIZSPOT_OVERPASS_FALLBACK_URL=https://ovp.dresel.systems/api-as/interpreter`. Leave it blank for deployments that do not use a backup, or set it to another approved endpoint. A failed primary request can try the backup within the same 23-second live-query budget, with up to 12 seconds for the primary when both are configured. A valid empty sample keeps its primary source and date. If both live requests fail, the API checks for dated snapshots. The returned source and dataset date describe the evidence actually used. Use an endpoint authorised for the expected traffic and location queries. Dresel is a privately run service without an availability guarantee. When it serves a backup request, it receives the search bounds and selected OpenStreetMap tags. Its operator documents 14-day retention of query and connection logs. [Dresel privacy notice](https://ovp.dresel.systems/en/impressum.html) · [Overpass deployment guidance](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)
 
 Capture a fallback from the project root with `python -m bizspot.capture data/kalyan-YYYY-MM-DD.json` after creating `data/` and entering the virtual environment. The command preserves query identity, provider timestamp, retrieval time and required source tags. Keep OpenStreetMap attribution and ODbL licensing on any redistribution. Use `BIZSPOT_SNAPSHOT_PATH` to load a timestamped fallback and `BIZSPOT_DATA_MODE=snapshot` to start without live POI requests. Basemap tiles are independent of the fallback file.
 
@@ -24,7 +27,7 @@ No external listing feed, contracted rent, footfall, or population provider is c
 
 The local SQLite catalog is adapted from GeoNames `IN.zip`, `admin1CodesASCII.txt`, and `admin2Codes.txt` under CC BY 4.0. It supplies place names, coordinates, and linked administrative labels. Some second-level labels describe a division. Population values help sort matches with the same name. The scoring evidence comes from OpenStreetMap. [GeoNames data and attribution](https://www.geonames.org/export/)
 
-The bundled snapshots are available under the ODbL. The six Geofabrik extracts that support the bundle are current to 9 December 2026 at 02:51:32 IST. Other places can query Overpass without an API key. Each ranked area needs recent source data with a nearby potential customer location and at least one similar mapped business. A zero count records an evidence gap. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
+The bundled snapshots are available under the ODbL. The six Geofabrik extracts that support the bundle are current to 10 December 2026 at 02:50:55 IST. Other places can query Overpass without an API key. Each ranked area needs recent source data with a nearby potential customer location and at least one similar mapped business. A zero count records an evidence gap. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
 
 Set `BIZSPOT_SNAPSHOT_DIR` to a directory of snapshots named by GeoNames ID. Capture from a connected Overpass endpoint with `python -m bizspot.capture data/1275339.json --location-id 1275339`, or import a local PBF with `python -m bizspot.import_extract INPUT.pbf OUTPUT.json --location-id ID --source-url SOURCE_URL`. The input extract must cover the selected grid and provide its replication timestamp or published UTC release time.
 
@@ -46,6 +49,17 @@ python -m bizspot.refresh_region northern-zone-261201.osm.pbf northern-zone-2612
 The command checks the complete evidence window against the extract boundary and any exclusion holes. It scans the verified extract once and generates preset and custom snapshots together. Review `comparison.json` for before-and-after preset ranks and observation counts, the source date, and the ranking eligibility deadline. The baseline uses the API's configured preset snapshots. A verified window with zero supported observations produces an empty snapshot with a source and date. The dashboard labels it as insufficient evidence and leaves every area unranked.
 
 The output contains `snapshots/`, `custom-snapshots/`, and an attribution notice. Keep existing ID-named snapshots you still serve when publishing reviewed candidates. Then rerun the national audit and spot-check the API.
+
+## Renew an installed regional batch
+
+Generate a current coverage audit, then download the region’s new PBF, matching checksum, and GeoJSON boundary. Use the same source URL recorded in the audit.
+
+```powershell
+python -m bizspot.audit_coverage --output district-coverage.json
+python -m bizspot.refresh_region western-zone-latest.osm.pbf western-zone-latest.osm.pbf.md5 western-zone.geojson western-renewal --source-url https://download.geofabrik.de/asia/india/western-zone.html --renew-from-audit district-coverage.json
+```
+
+The command keeps the preset and custom location lists separate, checks every window against the boundary, and requires a dataset timestamp later than the latest matching batch in the audit. Resolve unknown and unavailable snapshot IDs before using this mode. Review the preset comparison and any `custom_only_locations` before installing the candidate. Keep the existing path for a legacy Kalyan file you still serve. Install the candidate at the configured snapshot paths. New searches detect replaced, added, and removed files automatically.
 
 ## Refresh and audit a group of places
 
@@ -69,9 +83,9 @@ python -m bizspot.audit_coverage --output district-coverage.json
 
 The audit uses the configured preset snapshots, including the legacy Kalyan fallback. Use `--snapshot-dir` or `--kalyan-snapshot` to review another local set. It lists searchable place counts by GeoNames region and district or division label, snapshot freshness, the evidence source and bounds, and ranked-cell counts for café, pharmacy, and grocery. Unlabeled places have their own rows. Districts without a ranked sample get a candidate place based on the largest catalog population. Empty batch windows remain recorded in the specific batch's `coverage.json`.
 
-The report’s `preset_refresh_plan` groups snapshots by provider and source timestamp. Each group lists its places, ranking deadline, and whether it is due or expired. The default lookahead is two days. Use `--refresh-within-days 3` to plan three days ahead. Unavailable snapshot IDs are listed for inspection.
+The report’s `preset_refresh_plan` and `custom_refresh_plan` group their files by provider and dataset timestamp. Each group lists its places, seven-day ranking cutoff, and whether it is due or expired. The default lookahead is two days. Use `--refresh-within-days 3` to plan three days ahead. Both plans list unavailable snapshot IDs. The custom plan lists unknown IDs separately and includes valid dated empty windows and places covered only by the custom bundle. Use `--custom-snapshot-dir PATH` to examine a candidate custom bundle.
 
-Counts describe the audited map windows and exclude live queries and custom business profiles. A district with one ranked sample can still contain many places with unknown coverage. A recent snapshot can still lack the local observations needed by a category. [Latest district audit summary](PROGRESS.md#india-map-evidence-renewal-on-9-december)
+The district ranking totals cover preset map windows. The custom refresh plan checks file validity and age without calculating a score for an individual business idea. A district with one ranked sample can still contain many places with unknown coverage. A recent snapshot can still lack the local observations needed by a category. [Latest district audit summary](PROGRESS.md#north-eastern-small-place-coverage-on-10-december)
 
 ## Sample smaller places
 
@@ -85,9 +99,15 @@ The reviewed small-place IDs are listed below. The Eastern refresh also used `12
 - Eastern used `13156912`, `13353392`, `13494556`, `1260038`, `13156911`, `11626003`, `1276062`, `13715572`, `11725245`, `11638946`, `1258752`, `1272625`.
 - North-eastern used `1276788`, `13156819`, `13494530`, `10303668`, `12523544`, `8430502`, `12523851`, `1260769`, `13494529`, `12523320`, `13494540`, `1257976`.
 
+The 10 December North-Eastern expansion used an existing checksum-verified extract. It selected six places with catalog populations of 1–5,000 (`12519333`, `12519356`, `13156818`, `8740192`, `1266821`, `1261173`) and one town per state with a catalog population of 5,001–25,000 (`1268902`, `1263522`, `1263255`, `7701509`, `1266258`, `12523494`, `1268622`). All 13 windows cover distinct district or division groups that lacked a bundled preset sample and are included in both bundles. Three preset windows verified zero mapped records, while Kailashahar returned two ranked pharmacy areas. [Geofabrik North-Eastern Zone extract](https://download.geofabrik.de/asia/india/north-eastern-zone.html)
+
+## Shared snapshot coverage
+
+When a named place has neither live evidence nor its own valid snapshot, the API can reuse one overlapping preset or custom snapshot. It clips the records and published source bounds to the search overlap, preserving the source date and attribution. Each cell needs full coverage within 600 metres before its observations can affect a score. If the snapshot covers none of those neighbourhoods, the results explain the coverage gap. Use the national district audit to report directly bundled windows and their rankings.
+
 ## Custom business queries
 
-A custom idea uses documented OpenStreetMap tag matches, the selected customer-place types, and transit in the same bounded window. The provider tries live Overpass first, then a compatible dated custom snapshot. The first bundle covers Ahmedabad, Igatpuri, Kalyan, Mumbai, Nashik, Pune, Surat, and Vadodara. The North-Eastern, Southern, and Eastern batches evaluate the same local windows for preset and custom snapshots. The Eastern source also covers Kalimpong, with a custom window and a preset snapshot that records the verified empty result. [Eastern Zone extract](https://download.geofabrik.de/asia/india/eastern-zone.html) The original preset snapshots use a narrower tag set. The Groq proposal supplies search criteria. The displayed places and source dates come from OpenStreetMap. [OSM feature tags](https://wiki.openstreetmap.org/wiki/Map_features)
+A custom idea uses documented OpenStreetMap tag matches, the selected customer-place types, and transit in the same bounded window. The provider tries live Overpass first, then a compatible dated custom snapshot. The live response keeps each selected competitor tag key and the keys used for customer-place and transit evidence. The API applies the selected tag values and customer-place types when it builds the map. The first bundle covers Ahmedabad, Igatpuri, Kalyan, Mumbai, Nashik, Pune, Surat, and Vadodara. The North-Eastern, Southern, and Eastern batches evaluate the same local windows for preset and custom snapshots. The Eastern source also covers Kalimpong, with a custom window and a preset snapshot that records the verified empty result. [Eastern Zone extract](https://download.geofabrik.de/asia/india/eastern-zone.html) The original preset snapshots use a narrower tag set. The Groq proposal supplies search criteria. The displayed places and source dates come from OpenStreetMap. [OSM feature tags](https://wiki.openstreetmap.org/wiki/Map_features)
 
 To refresh custom fallback data, verify a dated extract and run the existing batch importer with `--custom`. Its output contains the raw tags needed to replay different businesses within each location’s window. Put the generated directory in `BIZSPOT_CUSTOM_SNAPSHOT_DIR` for a local override. The custom format uses its own bounds signature and the same date and size checks.
 

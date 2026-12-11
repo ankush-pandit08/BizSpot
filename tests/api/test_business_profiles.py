@@ -2,10 +2,12 @@ import asyncio
 from datetime import UTC, datetime
 
 import httpx
+import pytest
 
 from bizspot import main
+from bizspot.capture import capture
 from bizspot.locations import get_location
-from bizspot.provider import OverpassProvider, OverpassResponse
+from bizspot.provider import OverpassProvider, OverpassResponse, Snapshot
 
 PUNE = 1259229
 PROFILE = {
@@ -47,7 +49,7 @@ def test_custom_criteria_filter_records_and_do_not_mix_cached_queries(monkeypatc
         }
     )
 
-    async def retrieve(endpoint, query):
+    async def retrieve(endpoint, query, *, profile=None):
         queries.append(query)
         return data
 
@@ -132,3 +134,111 @@ def test_custom_filters_reject_invalid_tags_and_keep_preset_snapshots_separate(
     assert unavailable.json()["status"] == "unavailable"
     assert unavailable.json()["points"] == []
     assert invalid.status_code == conflicting.status_code == 422
+
+
+@pytest.fixture
+def overpass_stub(monkeypatch):
+    original_client = httpx.AsyncClient
+    requests = []
+    data = {"osm3s": {"timestamp_osm_base": datetime.now(UTC).isoformat()}, "elements": []}
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=data)
+
+    def overpass_client(**kwargs):
+        return original_client(transport=httpx.MockTransport(reply), **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", overpass_client)
+    return original_client, data["elements"], requests
+
+
+@pytest.mark.parametrize(
+    ("name", "key", "value", "customer_tag", "customer_type", "nearby"),
+    [
+        ("Gym", "leisure", "fitness_centre", {"office": "company"}, "office", False),
+        ("Tailor", "craft", "tailor", {"amenity": "marketplace"}, "market", True),
+        ("Guest house", "tourism", "guest_house", {"shop": "mall"}, "retail", False),
+        (
+            "Physiotherapist",
+            "healthcare",
+            "physiotherapist",
+            {"amenity": "hospital"},
+            "health",
+            False,
+        ),
+        ("Optician", "shop", "optician", {"healthcare": "doctor"}, "health", True),
+    ],
+)
+def test_live_custom_analysis_retains_competitor_and_customer_tags(
+    monkeypatch, overpass_stub, name, key, value, customer_tag, customer_type, nearby
+):
+    api_client, elements, requests = overpass_stub
+    longitude, latitude = get_location(PUNE).center
+    for index, tags in enumerate(({key: value}, customer_tag, {"shop": "clothes"}), start=1):
+        elements.append(
+            {"type": "node", "id": index, "lat": latitude, "lon": longitude, "tags": tags}
+        )
+
+    monkeypatch.delenv("BIZSPOT_DATA_MODE", raising=False)
+    service = OverpassProvider()
+    monkeypatch.setattr(main, "provider", service)
+    location = (
+        {"nearby": {"latitude": latitude, "longitude": longitude, "radius_km": 1}}
+        if nearby
+        else {"location_id": PUNE}
+    )
+    fields = {
+        **location,
+        "business_profile": {
+            "name": name,
+            "competitor_tags": [{"key": key, "value": value}],
+            "customer_places": [customer_type],
+        },
+    }
+
+    async def request():
+        async with api_client(
+            transport=httpx.ASGITransport(app=main.app), base_url="http://testserver"
+        ) as client:
+            response = await client.post("/v1/analysis", json=fields)
+            assert response.status_code == 200
+            return response.json()
+
+    result = asyncio.run(request())
+    assert len(requests) == 1
+    query = requests[0].url.params["data"]
+    assert f'["{key}"="{value}"]' in query
+    for anchor_key, anchor_value in customer_tag.items():
+        assert f'["{anchor_key}"="{anchor_value}"]' in query
+    assert result["source"]["state"] == "live"
+    assert result["source"]["sample_size"] == 2
+    assert {point["id"]: point["category"] for point in result["points"]} == {
+        "node/1": "custom",
+        "node/2": customer_type,
+    }
+    assert result["status"] == "complete"
+    assert any(area["suitability"] is not None for area in result["areas"])
+
+
+def test_preset_capture_keeps_its_narrow_tag_selection(overpass_stub, tmp_path):
+    _, elements, _ = overpass_stub
+    longitude, latitude = get_location(PUNE).center
+    elements.append(
+        {
+            "type": "node",
+            "id": 1,
+            "lat": latitude,
+            "lon": longitude,
+            "tags": {
+                "name": "Sample cafe",
+                "amenity": "cafe",
+                "leisure": "fitness_centre",
+                "contact:phone": "unrelated test field",
+            },
+        }
+    )
+    destination = tmp_path / "preset.json"
+    asyncio.run(capture(destination, PUNE))
+    snapshot = Snapshot.model_validate_json(destination.read_bytes())
+    assert snapshot.payload.elements[0].tags == {"name": "Sample cafe", "amenity": "cafe"}

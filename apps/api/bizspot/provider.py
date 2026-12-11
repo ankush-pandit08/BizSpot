@@ -19,14 +19,24 @@ from .nearby import in_bounds, nearby_bounds
 
 LOG = logging.getLogger(__name__)
 DEFAULT_ENDPOINT = "https://overpass.private.coffee/api/interpreter"
+DRESEL_ASIA_ENDPOINT = "https://ovp.dresel.systems/api-as/interpreter"
 EXTRACT_URL = "https://download.geofabrik.de/asia/india/western-zone.html"
-SOURCE_URLS = {DEFAULT_ENDPOINT, "https://overpass-api.de/api/interpreter", EXTRACT_URL}
+SOURCE_URLS = {
+    DEFAULT_ENDPOINT,
+    DRESEL_ASIA_ENDPOINT,
+    "https://overpass-api.de/api/interpreter",
+    EXTRACT_URL,
+}
 CACHE_TTL = timedelta(hours=6)
+LIVE_REQUEST_TIMEOUT = 23
+FALLBACK_RESERVED_TIME = 11
 MAX_DATA_AGE = timedelta(days=30)
 SOURCE_CLOCK_SKEW = timedelta(minutes=5)
 FAILURE_COOLDOWN = timedelta(minutes=3)
 MAX_BYTES = 4_000_000
 EvidenceKey = int | Bounds | tuple[int | Bounds, tuple]
+FileStamp = tuple[int, int, int, int]
+SnapshotFiles = dict[Path, FileStamp | None]
 TAGS = {
     "amenity": {
         "cafe": "cafe",
@@ -145,16 +155,9 @@ def public_source_url(url: str | None) -> str | None:
     return None
 
 
-def normalize(
-    payload: OverpassResponse,
-    retrieved_at: datetime,
-    endpoint: str | None,
-    state: Literal["live", "cached", "snapshot"],
-    bounds: Bounds = DATA_BOUNDS,
-    profile: BusinessProfile | None = None,
-    *,
-    as_of: datetime | None = None,
-) -> Dataset:
+def _evidence_timestamp(
+    payload: OverpassResponse, retrieved_at: datetime, as_of: datetime | None
+) -> datetime:
     timestamp = payload.osm3s.timestamp_osm_base
     now = as_of or datetime.now(UTC)
     age = now - timestamp
@@ -165,6 +168,20 @@ def normalize(
         or retrieved_at > now + SOURCE_CLOCK_SKEW
     ):
         raise ValueError("Overpass returned stale, incomplete, or invalidly dated data")
+    return timestamp
+
+
+def normalize(
+    payload: OverpassResponse,
+    retrieved_at: datetime,
+    endpoint: str | None,
+    state: Literal["live", "cached", "snapshot"],
+    bounds: Bounds = DATA_BOUNDS,
+    profile: BusinessProfile | None = None,
+    *,
+    as_of: datetime | None = None,
+) -> Dataset:
+    timestamp = _evidence_timestamp(payload, retrieved_at, as_of)
 
     points: list[Poi] = []
     seen_ids: set[str] = set()
@@ -231,13 +248,15 @@ def normalize(
     )
 
 
-async def retrieve(endpoint: str, query: str = QUERY) -> OverpassResponse:
+async def retrieve(
+    endpoint: str, query: str = QUERY, *, profile: BusinessProfile | None = None
+) -> OverpassResponse:
     headers = {
         "Accept": "application/json",
         "User-Agent": "BizSpotAI-pilot/0.1 (+https://github.com/ankush-pandit08/BizSpot)",
     }
     async with (
-        asyncio.timeout(23),
+        asyncio.timeout(LIVE_REQUEST_TIMEOUT),
         httpx.AsyncClient(timeout=httpx.Timeout(18, connect=5)) as client,
     ):
         data = bytearray()
@@ -250,21 +269,41 @@ async def retrieve(endpoint: str, query: str = QUERY) -> OverpassResponse:
                 if len(data) > MAX_BYTES:
                     raise ValueError("Overpass response exceeds the pilot byte limit")
     payload = OverpassResponse.model_validate_json(data)
-    keep_tags = {"name", *TAGS}
+    keep_tags = {"name", *(TAGS if profile is None else CUSTOM_TAGS)}
+    if profile is not None:
+        keep_tags.update(tag.key for tag in profile.competitor_tags)
     for item in payload.elements:
         item.tags = {key: value for key, value in item.tags.items() if key in keep_tags}
     return payload
+
+
+def _file_stamp(path: Path) -> FileStamp | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 @dataclass(frozen=True)
 class CachedEvidence:
     dataset: Dataset | None
     recheck_at: datetime
+    snapshot_files: SnapshotFiles | None = None
+
+    def snapshots_current(self) -> bool:
+        return self.snapshot_files is None or all(
+            _file_stamp(path) == stamp for path, stamp in self.snapshot_files.items()
+        )
 
 
 class OverpassProvider:
     def __init__(self) -> None:
         self.endpoint = os.getenv("BIZSPOT_OVERPASS_URL", DEFAULT_ENDPOINT)
+        fallback_url = os.getenv("BIZSPOT_OVERPASS_FALLBACK_URL", "").strip()
+        self.fallback_endpoint = (
+            fallback_url if fallback_url and fallback_url != self.endpoint else None
+        )
         snapshot_path = os.getenv("BIZSPOT_SNAPSHOT_PATH")
         default_snapshot = Path(__file__).with_name("data") / "kalyan-pilot.json"
         self.snapshot = Path(snapshot_path) if snapshot_path else default_snapshot
@@ -300,16 +339,22 @@ class OverpassProvider:
         key = (area_key, profile.criteria_key()) if profile is not None else area_key
         cached = self.cache.get(key)
         if cached and datetime.now(UTC) < cached.recheck_at:
-            self.cache.move_to_end(key)
-            return self._mark_cached(cached.dataset)
+            if cached.snapshots_current():
+                self.cache.move_to_end(key)
+                return self._mark_cached(cached.dataset)
+            dataset, files = self._fallback(place, bounds, None, profile)
+            self._remember(key, CachedEvidence(dataset, cached.recheck_at, files))
+            return dataset
         if self.snapshot_only:
-            dataset = self._fallback(place, bounds, None, profile)
-            self._remember(key, dataset, CACHE_TTL if dataset else FAILURE_COOLDOWN)
+            dataset, files = self._fallback(place, bounds, None, profile)
+            ttl = CACHE_TTL if dataset else FAILURE_COOLDOWN
+            self._remember(key, CachedEvidence(dataset, datetime.now(UTC) + ttl, files))
             return dataset
         pending = self.inflight.get(key)
         if pending is None:
             if len(self.inflight) >= 2:
-                return self._fallback(place, bounds, cached, profile)
+                dataset, _ = self._fallback(place, bounds, cached, profile)
+                return dataset
             pending = asyncio.create_task(self._refresh(key, bounds, place, cached, profile))
             self.inflight[key] = pending
         return await asyncio.shield(pending)
@@ -323,27 +368,41 @@ class OverpassProvider:
         profile: BusinessProfile | None = None,
     ) -> Dataset | None:
         try:
-            try:
-                payload = await retrieve(self.endpoint, build_query(bounds, profile))
-                dataset = normalize(
-                    payload, datetime.now(UTC), self.endpoint, "live", bounds, profile
-                )
-                self._remember(key, dataset, CACHE_TTL)
+            query = build_query(bounds, profile)
+            deadline = asyncio.get_running_loop().time() + LIVE_REQUEST_TIMEOUT
+            attempts = [(self.endpoint, deadline)]
+            if self.fallback_endpoint:
+                attempts = [
+                    (self.endpoint, deadline - FALLBACK_RESERVED_TIME),
+                    (self.fallback_endpoint, deadline),
+                ]
+            for endpoint, attempt_deadline in attempts:
+                try:
+                    async with asyncio.timeout_at(attempt_deadline):
+                        payload = await retrieve(endpoint, query, profile=profile)
+                    dataset = normalize(
+                        payload, datetime.now(UTC), endpoint, "live", bounds, profile
+                    )
+                except (httpx.HTTPError, TimeoutError, ValueError) as error:
+                    LOG.warning(
+                        "%s Overpass request failed for %s: %s",
+                        "Primary" if endpoint == self.endpoint else "Backup",
+                        f"GeoNames {place.id}" if place else "nearby search",
+                        type(error).__name__,
+                    )
+                    continue
+                self._remember(key, CachedEvidence(dataset, datetime.now(UTC) + CACHE_TTL))
                 return dataset
-            except (httpx.HTTPError, TimeoutError, ValueError) as error:
-                LOG.warning(
-                    "Overpass evidence unavailable for %s: %s",
-                    f"GeoNames {place.id}" if place else "nearby search",
-                    type(error).__name__,
-                )
-            dataset = self._fallback(place, bounds, cached, profile)
-            self._remember(key, dataset, FAILURE_COOLDOWN)
+            dataset, files = self._fallback(place, bounds, cached, profile)
+            self._remember(
+                key, CachedEvidence(dataset, datetime.now(UTC) + FAILURE_COOLDOWN, files)
+            )
             return dataset
         finally:
             self.inflight.pop(key, None)
 
-    def _remember(self, key: EvidenceKey, dataset: Dataset | None, ttl: timedelta) -> None:
-        self.cache[key] = CachedEvidence(dataset, datetime.now(UTC) + ttl)
+    def _remember(self, key: EvidenceKey, evidence: CachedEvidence) -> None:
+        self.cache[key] = evidence
         self.cache.move_to_end(key)
         if len(self.cache) > 16:
             self.cache.popitem(last=False)
@@ -360,13 +419,25 @@ class OverpassProvider:
         bounds: Bounds,
         cached: CachedEvidence | None,
         profile: BusinessProfile | None = None,
-    ) -> Dataset | None:
-        dataset = cached.dataset if cached else None
-        if dataset and datetime.now(UTC) - dataset.source.dataset_timestamp <= MAX_DATA_AGE:
-            return self._mark_cached(dataset)
-        return (
-            self.read_snapshot(place, profile) if place else self._nearby_snapshot(bounds, profile)
+    ) -> tuple[Dataset | None, SnapshotFiles | None]:
+        if (
+            cached
+            and (dataset := cached.dataset)
+            and datetime.now(UTC) - dataset.source.dataset_timestamp <= MAX_DATA_AGE
+            and cached.snapshots_current()
+        ):
+            return self._mark_cached(dataset), cached.snapshot_files
+        if place is None:
+            return self._overlapping_snapshot(bounds, profile)
+        paths = self._snapshot_paths(place, custom=profile is not None)
+        files = {path: _file_stamp(path) for path in paths}
+        dataset = self.read_snapshot(place, profile)
+        if dataset is not None:
+            return dataset, files
+        dataset, overlapping_files = self._overlapping_snapshot(
+            bounds, profile, exclude_id=place.id
         )
+        return dataset, files | overlapping_files
 
     def snapshot_location_ids(self, *, custom: bool = False) -> list[int]:
         directory = self.custom_snapshot_dir if custom else self.snapshot_dir
@@ -381,12 +452,23 @@ class OverpassProvider:
             ids.add(KALYAN_ID)
         return sorted(ids)
 
-    def _nearby_snapshot(
-        self, bounds: Bounds, profile: BusinessProfile | None = None
-    ) -> Dataset | None:
+    def _overlapping_snapshot(
+        self,
+        bounds: Bounds,
+        profile: BusinessProfile | None = None,
+        *,
+        exclude_id: int | None = None,
+    ) -> tuple[Dataset | None, SnapshotFiles]:
+        custom = profile is not None
+        directory = self.custom_snapshot_dir if custom else self.snapshot_dir
+        files = {directory: _file_stamp(directory)}
+        if not custom:
+            files[self.snapshot] = _file_stamp(self.snapshot)
         south, west, north, east = bounds
         candidates: list[tuple[Bounds, Dataset]] = []
-        for id_ in self.snapshot_location_ids(custom=profile is not None):
+        for id_ in self.snapshot_location_ids(custom=custom):
+            if id_ == exclude_id:
+                continue
             place = get_location(id_)
             if place is None:
                 continue
@@ -399,11 +481,13 @@ class OverpassProvider:
             )
             if overlap[0] >= overlap[2] or overlap[1] >= overlap[3]:
                 continue
+            for path in self._snapshot_paths(place, custom=custom):
+                files[path] = _file_stamp(path)
             dataset = self.read_snapshot(place, profile)
             if dataset:
                 candidates.append((overlap, dataset))
         if not candidates:
-            return None
+            return None, files
 
         def priority(candidate: tuple[Bounds, Dataset]) -> tuple[bool, float, datetime]:
             coverage, dataset = candidate
@@ -419,7 +503,47 @@ class OverpassProvider:
         source = latest.source.model_copy(
             update={"geographic_bounds": coverage, "sample_size": len(points)}
         )
-        return Dataset(points, source)
+        return Dataset(points, source), files
+
+    def _snapshot_paths(self, place: Location, *, custom: bool) -> tuple[Path, ...]:
+        directory = self.custom_snapshot_dir if custom else self.snapshot_dir
+        canonical = directory / f"{place.id}.json"
+        if not custom and place.id == KALYAN_ID:
+            return canonical, self.snapshot
+        return (canonical,)
+
+    def _read_snapshot(self, place: Location, bounds: Bounds, *, custom: bool) -> Snapshot | None:
+        path = next(
+            (path for path in self._snapshot_paths(place, custom=custom) if path.is_file()),
+            None,
+        )
+        if path is None:
+            return None
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            return None
+        snapshot = Snapshot.model_validate_json(raw)
+        expected = (
+            custom_snapshot_digest(bounds)
+            if custom
+            else hashlib.sha256(build_query(bounds).encode()).hexdigest()
+        )
+        return snapshot if snapshot.query_sha256 == expected else None
+
+    def read_custom_snapshot_metadata(
+        self, place: Location, *, as_of: datetime | None = None
+    ) -> tuple[datetime, str | None] | None:
+        """Return the validated date and provider without choosing a business profile."""
+        try:
+            snapshot = self._read_snapshot(place, evidence_bounds(place), custom=True)
+            if snapshot is None:
+                return None
+            timestamp = _evidence_timestamp(snapshot.payload, snapshot.retrieved_at, as_of)
+            return timestamp, public_source_url(snapshot.provider_url)
+        except (OSError, ValueError):
+            LOG.warning("Custom OpenStreetMap snapshot is unavailable for GeoNames %s", place.id)
+            return None
 
     def read_snapshot(
         self,
@@ -428,30 +552,10 @@ class OverpassProvider:
         *,
         as_of: datetime | None = None,
     ) -> Dataset | None:
-        directory = self.custom_snapshot_dir if profile else self.snapshot_dir
-        location_snapshot = directory / f"{place.id}.json"
-        path = (
-            location_snapshot
-            if location_snapshot.is_file()
-            else self.snapshot
-            if profile is None and place.id == KALYAN_ID
-            else None
-        )
-        if path is None:
-            return None
         try:
-            with path.open("rb") as stream:
-                raw = stream.read(MAX_BYTES + 1)
-            if len(raw) > MAX_BYTES:
-                return None
-            snapshot = Snapshot.model_validate_json(raw)
             bounds = evidence_bounds(place)
-            expected = (
-                custom_snapshot_digest(bounds)
-                if profile
-                else hashlib.sha256(build_query(bounds).encode()).hexdigest()
-            )
-            if snapshot.query_sha256 != expected:
+            snapshot = self._read_snapshot(place, bounds, custom=profile is not None)
+            if snapshot is None:
                 return None
             return normalize(
                 snapshot.payload,

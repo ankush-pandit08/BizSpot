@@ -49,13 +49,17 @@ type VisitNumbers = Partial<
   Record<(typeof VISIT_FIELDS)[number]["key"], number>
 >;
 type RentSource = keyof typeof RENT_SOURCES;
-export type SiteVisit = {
+export type VisitEvidence = {
+  mapDataset: string | null;
+  mapCounts: { anchors: number | null; competitors: number | null } | null;
+};
+
+export type SiteVisit = VisitEvidence & {
   date: string;
   time: string;
   figures: VisitNumbers;
   rentSource: RentSource | null;
   notes: string;
-  mapDataset: string | null;
 };
 
 const storagePrefix = "bizspot-on-site-v1:";
@@ -105,7 +109,7 @@ export function visitDate(visit: SiteVisit) {
 
 export function parseVisit(
   field: (name: string) => unknown,
-  mapDataset: string | null,
+  evidence: VisitEvidence,
 ): { visit: SiteVisit } | { error: string } {
   const date = field("date");
   const time = field("time");
@@ -172,9 +176,17 @@ export function parseVisit(
       figures,
       rentSource: figures.rent === undefined ? null : rentSource,
       notes,
-      mapDataset,
+      mapDataset: evidence.mapDataset,
+      mapCounts: evidence.mapCounts,
     },
   };
+}
+
+function validMapCount(value: unknown): value is number | null {
+  return (
+    value === null ||
+    (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+  );
 }
 
 function readSavedVisit(key: string): SavedSiteVisit | null {
@@ -201,7 +213,18 @@ function readSavedVisit(key: string): SavedSiteVisit | null {
       Number.isFinite(Date.parse(data.mapDataset))
         ? data.mapDataset
         : null;
-    const result = parseVisit((name) => fields[name], dataset);
+    const counts = data.mapCounts;
+    const mapCounts =
+      dataset &&
+      counts &&
+      validMapCount(counts.anchors) &&
+      validMapCount(counts.competitors)
+        ? { anchors: counts.anchors, competitors: counts.competitors }
+        : null;
+    const result = parseVisit((name) => fields[name], {
+      mapDataset: dataset,
+      mapCounts,
+    });
     if ("error" in result) return null;
     return {
       key,
@@ -218,6 +241,55 @@ function readSavedVisit(key: string): SavedSiteVisit | null {
 
 export function readVisit(key: string) {
   return readSavedVisit(key)?.visit ?? null;
+}
+
+const csvHeaders = [
+  "Area",
+  "Visit time (IST)",
+  "Map dataset timestamp",
+  "Mapped customer locations",
+  "Observed customer locations",
+  "Mapped similar businesses",
+  "Observed similar businesses",
+  "People counted",
+  "Minutes watched",
+  "Monthly asking rent (INR)",
+  "Rent quote source",
+  "Visit notes",
+];
+
+function csvCell(value: string | number | null | undefined) {
+  if (value == null) return "";
+  if (typeof value === "number") return String(value);
+  // Keep formula-like text readable even if a spreadsheet strips CSV quoting.
+  const text = /^[\t\r\n]|^\s*[-=+@＝＋－＠]/u.test(value)
+    ? "Text: " + value
+    : value;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+export function visitsCsv(records: SavedSiteVisit[]) {
+  const rows = records.map(({ label, visit }) => [
+    label,
+    visitTimestamp(visit),
+    visit.mapDataset,
+    visit.mapCounts?.anchors,
+    visit.figures.anchors,
+    visit.mapCounts?.competitors,
+    visit.figures.competitors,
+    visit.figures.people,
+    visit.figures.minutes,
+    visit.figures.rent,
+    visit.rentSource ? RENT_SOURCES[visit.rentSource] : null,
+    visit.notes,
+  ]);
+  return (
+    "\uFEFF" +
+    [csvHeaders, ...rows]
+      .map((row) => row.map(csvCell).join(","))
+      .join("\r\n") +
+    "\r\n"
+  );
 }
 
 function listVisits() {

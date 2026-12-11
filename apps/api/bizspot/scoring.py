@@ -14,6 +14,7 @@ from .models import (
     NearbyLocation,
     NearbySearch,
     Poi,
+    RankingLimit,
 )
 from .nearby import (
     EVIDENCE_RADIUS_METRES,
@@ -153,6 +154,7 @@ def score(
         profile = PROFILES[category]
     areas: list[Area] = []
     partial_coverage = False
+    has_covered_cell = False
     now = as_of or datetime.now(UTC)
     fresh_enough = bool(dataset and now - dataset.source.dataset_timestamp <= RANKABLE_AGE)
     for row in range(ROWS):
@@ -164,14 +166,11 @@ def score(
             distance = distance_metres(search.center, center) if search else None
             if search and (distance > search.radius_km * 1_000 or not in_india(center)):
                 continue
-            covered = (
-                not search
-                or not dataset
-                or covers_bounds(
-                    dataset.source.geographic_bounds, bounds_around(center, EVIDENCE_RADIUS_METRES)
-                )
+            covered = dataset is None or covers_bounds(
+                dataset.source.geographic_bounds, bounds_around(center, EVIDENCE_RADIUS_METRES)
             )
             partial_coverage |= not covered
+            has_covered_cell |= covered
             nearby = _nearby(dataset.points, longitude, latitude) if dataset and covered else None
             factors = _factors(nearby, profile, category)
             supported = [factor for factor in factors if factor.value is not None]
@@ -238,8 +237,19 @@ def score(
         if dataset is None
         else ("complete" if any(area.suitability is not None for area in areas) else "limited")
     )
+    ranking_limit: RankingLimit | None = None
+    if dataset is not None and status == "limited":
+        if not fresh_enough:
+            ranking_limit = "stale_evidence"
+        elif partial_coverage and not has_covered_cell:
+            ranking_limit = "incomplete_coverage"
+        elif not dataset.points:
+            ranking_limit = "empty_sample"
+        else:
+            ranking_limit = "insufficient_evidence"
     return Analysis(
         status=status,
+        ranking_limit=ranking_limit,
         city=place.name,
         location=place,
         bounds=bounds,

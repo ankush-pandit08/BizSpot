@@ -16,7 +16,14 @@ from bizspot.nearby import (
     in_india,
     nearby_bounds,
 )
-from bizspot.provider import OverpassProvider, OverpassResponse, Snapshot, build_query, normalize
+from bizspot.provider import (
+    Dataset,
+    OverpassProvider,
+    OverpassResponse,
+    Snapshot,
+    build_query,
+    normalize,
+)
 from bizspot.scoring import score
 
 PUNE = {"latitude": 18.51957, "longitude": 73.85535}
@@ -56,6 +63,13 @@ def test_nearby_ranks_only_centres_in_radius_and_keeps_evidence_gate():
         assert metres <= 1_000
         assert area.distance_m == round(metres)
     assert score("pharmacy", dataset, search=search).status == "limited"
+    small_window = dataset.source.model_copy(
+        update={"geographic_bounds": bounds_around(search.center, 200), "state": "snapshot"}
+    )
+    incomplete = score("cafe", Dataset(dataset.points, small_window), search=search)
+    assert incomplete.status == "limited" and incomplete.ranking_limit == "incomplete_coverage"
+    assert incomplete.partial_coverage
+    assert all(area.suitability is None for area in incomplete.areas)
     unavailable = score("cafe", None, search=search)
     assert unavailable.status == "unavailable"
     assert all(area.suitability is None for area in unavailable.areas)

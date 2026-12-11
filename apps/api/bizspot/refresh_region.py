@@ -145,6 +145,7 @@ def _comparison(staged: Path, places: dict[int, Location], baseline: OverpassPro
     as_of = datetime.fromisoformat(preset["retrieved_at"])
     dataset_date = datetime.fromisoformat(preset["dataset_timestamp"])
     rows = []
+    preset_ids = {row["location"]["id"] for row in preset["locations"]}
     for row in preset["locations"]:
         id_ = row["location"]["id"]
         place = places[id_]
@@ -160,7 +161,7 @@ def _comparison(staged: Path, places: dict[int, Location], baseline: OverpassPro
                 "previous_mapped_records": previous.source.sample_size if previous else None,
                 "candidate_mapped_records": row["mapped_records"],
                 "preset_snapshot": row["snapshot"],
-                "custom_snapshot": custom_rows[id_]["snapshot"],
+                "custom_snapshot": custom_rows.get(id_, {}).get("snapshot"),
                 "categories": {
                     category: {
                         "before": previous_categories[category],
@@ -180,7 +181,45 @@ def _comparison(staged: Path, places: dict[int, Location], baseline: OverpassPro
         "rankable_until": (dataset_date + RANKABLE_AGE).isoformat(),
         "compared_at": preset["retrieved_at"],
         "locations": rows,
+        "custom_only_locations": [row for id_, row in custom_rows.items() if id_ not in preset_ids],
     }
+
+
+def _renewal_selection(audit: Path, provider_url: str) -> tuple[list[int], list[int], datetime]:
+    report = json.loads(audit.read_bytes())
+    dates = []
+    selections = []
+    try:
+        plans = (report["preset_refresh_plan"], report["custom_refresh_plan"])
+        if (
+            report["unknown_snapshot_ids"]
+            or plans[1]["unknown_snapshot_ids"]
+            or any(plan["unavailable_snapshot_ids"] for plan in plans)
+        ):
+            raise ValueError(
+                "Resolve unavailable and unknown snapshot IDs before renewing from the audit"
+            )
+        for plan in plans:
+            ids = []
+            for batch in plan["batches"]:
+                if batch["provider_url"] != provider_url:
+                    continue
+                timestamp = datetime.fromisoformat(batch["dataset_timestamp"])
+                if timestamp.utcoffset() is None:
+                    raise ValueError("Audit dataset timestamps must include a timezone")
+                dates.append(timestamp)
+                ids.extend(row["id"] for row in batch["locations"])
+            if any(type(id_) is not int or id_ < 1 for id_ in ids):
+                raise ValueError("Audit snapshot IDs must be positive integers")
+            selections.append(list(dict.fromkeys(ids)))
+    except (KeyError, TypeError) as error:
+        raise ValueError(
+            "Use a coverage audit containing preset and custom refresh plans"
+        ) from error
+    preset_ids, custom_ids = selections
+    if not (preset_ids or custom_ids):
+        raise ValueError("The audit has no snapshot windows for this source URL")
+    return preset_ids, custom_ids, max(dates)
 
 
 def refresh_region(
@@ -190,13 +229,19 @@ def refresh_region(
     destination: Path,
     location_ids: list[int],
     provider_url: str,
+    *,
+    custom_location_ids: list[int] | None = None,
+    newer_than: datetime | None = None,
 ) -> None:
     if destination.exists():
         raise FileExistsError(f"Choose a new refresh output directory: {destination}")
     if not public_source_url(provider_url):
         raise ValueError("Use a recognized public extract source URL")
     boundary_data = boundary.read_bytes()
-    places = _selected_places(location_ids, read_boundary(boundary_data))
+    custom_ids = location_ids if custom_location_ids is None else custom_location_ids
+    places = _selected_places([*location_ids, *custom_ids], read_boundary(boundary_data))
+    preset_places = {id_: places[id_] for id_ in location_ids}
+    custom_places = {id_: places[id_] for id_ in custom_ids}
     original = source.stat()
     verified = _verify_extract(source, checksum)
     # Inherit the output parent’s permissions when the candidate is published on Windows.
@@ -204,7 +249,14 @@ def refresh_region(
     staged = parent / f".refresh-{uuid4().hex}.staging"
     staged.mkdir()
     try:
-        import_combined_batch(source, staged, places, provider_url)
+        import_combined_batch(
+            source,
+            staged,
+            preset_places,
+            provider_url,
+            custom_places=custom_places,
+            newer_than=newer_than,
+        )
         current = source.stat()
         if (current.st_size, current.st_mtime_ns) != (original.st_size, original.st_mtime_ns):
             raise ValueError("The source extract changed during the refresh")
@@ -235,16 +287,29 @@ def main() -> None:
     parser.add_argument("boundary", type=Path, help="Publisher GeoJSON coverage boundary")
     parser.add_argument("destination", type=Path, help="New candidate output directory")
     parser.add_argument("--source-url", required=True)
-    parser.add_argument("--location-id", action="append", type=int, required=True)
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--location-id", action="append", type=int)
+    selection.add_argument(
+        "--renew-from-audit",
+        type=Path,
+        help="Renew the source's preset and custom windows from a coverage audit",
+    )
     args = parser.parse_args()
     try:
+        location_ids, custom_ids, newer_than = (
+            _renewal_selection(args.renew_from_audit, args.source_url)
+            if args.renew_from_audit
+            else (args.location_id, None, None)
+        )
         refresh_region(
             args.source,
             args.checksum,
             args.boundary,
             args.destination,
-            args.location_id,
+            location_ids,
             args.source_url,
+            custom_location_ids=custom_ids,
+            newer_than=newer_than,
         )
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))

@@ -36,6 +36,7 @@ import {
   locationLabel,
   PARTIAL_COVERAGE_NOTE,
   PROMPT_KEY,
+  unrankedAnalysisMessage,
   type Analysis,
   type Area,
   type Category,
@@ -62,14 +63,13 @@ import { DecisionLab } from "./decision-lab";
 import { EvidenceQuestions } from "./evidence-questions";
 import { PropertyListings } from "./property-listings";
 import { AnalysisReport } from "./analysis-report";
-import { OnSiteCheckForm, VisitSummary } from "./on-site-check";
+import { OnSiteCheckForm, SavedOnSiteChecks } from "./on-site-check";
 import {
   checkKey,
   readVisit,
   savedVisitsSnapshot,
   serverVisitsSnapshot,
   subscribeToVisits,
-  visitDate,
   type SiteVisit,
 } from "@/lib/on-site-check";
 
@@ -94,9 +94,14 @@ function analysisResultMessage(
     case "unavailable":
       return "We couldn’t load map data for this place. No areas were scored. You can try the analysis again.";
     case "limited":
-      return result.source?.sample_size === 0
-        ? "This map sample has no mapped places for this search. No areas were scored."
-        : "There isn’t enough recent map data to score any areas here. Select an unranked area to see what data is missing.";
+      return (
+        unrankedAnalysisMessage(result) +
+        (result.source &&
+        result.source.sample_size > 0 &&
+        result.areas.length > 0
+          ? " Select an unranked area to review its map evidence."
+          : "")
+      );
     case "complete":
       return `${rankedCount === 1 ? "1 area scored." : rankedCount + " areas scored."} Select an area to review its map evidence.`;
     default:
@@ -1052,9 +1057,10 @@ export function Dashboard() {
           )}
           {result && (
             <div className="result-content">
-              {result.partial_coverage && (
-                <p className="empty-result">{PARTIAL_COVERAGE_NOTE}</p>
-              )}
+              {result.partial_coverage &&
+                result.ranking_limit !== "incomplete_coverage" && (
+                  <p className="empty-result">{PARTIAL_COVERAGE_NOTE}</p>
+                )}
               {!!displayCells?.length && (
                 <ul className="area-list">
                   {displayCells?.map((cell) => (
@@ -1156,7 +1162,15 @@ export function Dashboard() {
           <OnSiteCheckForm
             key={visitKey}
             storageKey={visitKey}
-            mapDataset={result.source?.dataset_timestamp ?? null}
+            mapEvidence={{
+              mapDataset: result.source?.dataset_timestamp ?? null,
+              mapCounts: result.source
+                ? {
+                    anchors: checkArea.anchor_count,
+                    competitors: checkArea.competitor_count,
+                  }
+                : null,
+            }}
             areaLabel={visitAreaLabel}
           />
         </section>
@@ -1179,23 +1193,7 @@ export function Dashboard() {
         />
       )}
 
-      {savedChecks.length > 0 && (
-        <details className="panel saved-visits">
-          <summary>Saved On-Site Checks</summary>
-          <ul>
-            {savedChecks.map((record) => (
-              <li key={record.key}>
-                <details>
-                  <summary>
-                    {record.label} · {visitDate(record.visit)}
-                  </summary>
-                  <VisitSummary visit={record.visit} />
-                </details>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <SavedOnSiteChecks records={savedChecks} />
 
       <details className="data-disclosure" id="evidence-source" ref={sources}>
         <summary>

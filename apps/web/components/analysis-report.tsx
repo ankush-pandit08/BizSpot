@@ -7,6 +7,7 @@ import {
   evidenceDate,
   locationLabel,
   PARTIAL_COVERAGE_NOTE,
+  unrankedAnalysisMessage,
   type Analysis,
   type Area,
   type Point,
@@ -76,9 +77,10 @@ export function AnalysisReport({
 
         <section className="report-section" aria-labelledby="report-shortlist">
           <h2 id="report-shortlist">Areas to check</h2>
-          {analysis.partial_coverage && (
-            <p className="report-muted">{PARTIAL_COVERAGE_NOTE}</p>
-          )}
+          {analysis.partial_coverage &&
+            analysis.ranking_limit !== "incomplete_coverage" && (
+              <p className="report-muted">{PARTIAL_COVERAGE_NOTE}</p>
+            )}
           {rankedCount > 0 ? (
             <>
               <p>
@@ -111,11 +113,7 @@ export function AnalysisReport({
               </table>
             </>
           ) : (
-            <p>
-              {source
-                ? "No areas received a score. The map data may be too old or missing nearby customer locations or similar businesses."
-                : "Map evidence was unavailable for this analysis. No areas received a score."}
-            </p>
+            <p>{unrankedAnalysisMessage(analysis)}</p>
           )}
         </section>
 

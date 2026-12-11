@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { scenarioScore } from "../lib/decision-lab";
 import {
@@ -996,32 +997,43 @@ test("selects arbitrary photo spots with the keyboard and restores picker focus"
   await expect(appearance).toHaveValue("evidence");
 });
 
-test("distinguishes an outage from verified empty evidence and allows retry", async ({
+test("explains outages, empty evidence, stale data, and coverage gaps on retry", async ({
   page,
 }) => {
+  const staleDate = "2026-11-21T02:15:00Z";
+  const responses: Analysis[] = [
+    { ...fixture, status: "unavailable", source: null, areas: [second] },
+    {
+      ...fixture,
+      status: "limited",
+      ranking_limit: "empty_sample",
+      areas: [second],
+    },
+    {
+      ...fixture,
+      status: "limited",
+      ranking_limit: "stale_evidence",
+      source: {
+        ...fixture.source!,
+        dataset_timestamp: staleDate,
+        sample_size: 1,
+      },
+      areas: [second],
+    },
+    {
+      ...fixture,
+      status: "limited",
+      ranking_limit: "incomplete_coverage",
+      partial_coverage: true,
+      source: { ...fixture.source!, sample_size: 1 },
+      areas: [second],
+    },
+    fixture,
+  ];
   let attempts = 0;
-  await page.route("**/api/v1/analysis", async (route) => {
-    attempts++;
-    await route.fulfill({
-      json:
-        attempts === 1
-          ? {
-              ...fixture,
-              status: "unavailable",
-              source: null,
-              areas: [second],
-            }
-          : attempts === 2
-            ? {
-                ...fixture,
-                status: "limited",
-                source: { ...fixture.source!, sample_size: 0 },
-                areas: [second],
-                points: [],
-              }
-            : fixture,
-    });
-  });
+  await page.route("**/api/v1/analysis", (route) =>
+    route.fulfill({ json: responses[attempts++] }),
+  );
   await page.goto("/discover", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".maplibregl-canvas")).toBeVisible({
     timeout: 20_000,
@@ -1053,6 +1065,32 @@ test("distinguishes an outage from verified empty evidence and allows retry", as
   await expect(
     page.locator("#evidence-source").getByText(/Dataset dated/),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  const results = page.getByRole("region", { name: "Areas to check" });
+  const staleMessage = "The available map data is too old to score any areas.";
+  await expect(results.getByRole("status")).toContainText(staleMessage);
+  await expect(results.getByText("0 ranked", { exact: true })).toBeVisible();
+  await expect(
+    results.getByRole("button", { name: /Grid cell A2.*Unranked/ }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "View report" }).click();
+  await expect(
+    page.getByRole("region", { name: "Areas to check" }),
+  ).toContainText(staleMessage);
+  await expect(
+    page
+      .getByRole("region", { name: "Sources and limitations" })
+      .locator("time")
+      .first(),
+  ).toHaveAttribute("datetime", staleDate);
+  await page.getByRole("button", { name: "Back to analysis" }).click();
+
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  await expect(results.getByRole("status")).toContainText(
+    "The saved map data doesn’t fully cover any area in this search.",
+  );
+  await expect(results.getByText("0 ranked", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Run analysis" }).click();
   await expect(page.getByText("1 ranked", { exact: true })).toBeVisible();
 });
@@ -1135,8 +1173,11 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   page,
 }) => {
   test.slow();
+  let currentAnalysis = fixture;
+  const originalDate = fixture.source!.dataset_timestamp;
+  const renewedDate = "2026-12-02T03:50:00Z";
   await page.route("**/api/v1/analysis", (route) =>
-    route.fulfill({ json: fixture }),
+    route.fulfill({ json: currentAnalysis }),
   );
   async function runAnalysis() {
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({
@@ -1192,6 +1233,26 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
     saved.getByText(/In-person observation/).locator("time"),
   ).toHaveAttribute("datetime", date + "T10:30:00+05:30");
   await expect(saved.getByText(/Similar businesses seen · 0/)).toBeVisible();
+  await expect(saved.getByText(/Saved map counts/)).toContainText(
+    "Customer locations 1 · Similar businesses 1",
+  );
+  await page.evaluate(
+    ({ date, originalDate }) => {
+      localStorage.setItem(
+        "bizspot-on-site-v1:legacy-test",
+        JSON.stringify({
+          label: "Earlier check fixture",
+          date,
+          time: "09:00",
+          figures: { anchors: 0 },
+          rentSource: null,
+          notes: "A visit saved before map counts were stored.",
+          mapDataset: originalDate,
+        }),
+      );
+    },
+    { date, originalDate },
+  );
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator(".maplibregl-canvas")).toBeVisible({
@@ -1206,13 +1267,39 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   await expect(
     savedChecks.getByText("One mapped café had closed."),
   ).toBeVisible();
+  const legacy = savedChecks
+    .locator("li")
+    .filter({ hasText: "Earlier check fixture" });
+  await legacy.locator("summary").click();
+  await expect(
+    legacy.getByText(/Map dataset used for comparison/).locator("time"),
+  ).toHaveAttribute("datetime", originalDate);
+  await expect(legacy.getByText(/Saved map counts/)).toHaveCount(0);
   await historyToggle.click();
+  currentAnalysis = {
+    ...fixture,
+    source: { ...fixture.source!, dataset_timestamp: renewedDate },
+    areas: [{ ...first, anchor_count: 4, competitor_count: 2 }, second],
+  };
   await runAnalysis();
   await openCheck.click();
   await expect(visit.getByLabel("Monthly asking rent (₹)")).toHaveValue(
     "30000",
   );
   await expect(saved.getByText(/32 people in 15 minutes/)).toBeVisible();
+  await expect(
+    visit.getByText(/This saved check keeps its original map evidence/),
+  ).toBeVisible();
+  await save.click();
+  await expect(visit.getByRole("status")).toContainText(
+    "Saved on this browser",
+  );
+  await expect(
+    saved.getByText(/Map dataset used for comparison/).locator("time"),
+  ).toHaveAttribute("datetime", originalDate);
+  await expect(saved.getByText(/Saved map counts/)).toContainText(
+    "Customer locations 1 · Similar businesses 1",
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -1231,12 +1318,37 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
     reportVisit.getByText("One mapped café had closed."),
   ).toBeVisible();
   await expect(
-    reportVisit.getByText(/Map dataset used for comparison/),
-  ).toBeVisible();
+    reportVisit.getByText(/Map dataset used for comparison/).locator("time"),
+  ).toHaveAttribute("datetime", originalDate);
+  await expect(
+    page
+      .getByRole("region", { name: "Sources and limitations" })
+      .getByText(/Dataset dated/)
+      .locator("time")
+      .first(),
+  ).toHaveAttribute("datetime", renewedDate);
   await page.emulateMedia({ media: "print" });
   await expect(reportVisit).toBeVisible();
   await page.emulateMedia({ media: "screen" });
   await page.getByRole("button", { name: "Back to analysis" }).click();
+
+  const startNew = visit.getByRole("button", { name: "Start a new check" });
+  const notes = visit.getByLabel("Map differences or visit notes");
+  await startNew.click();
+  await expect(notes).toHaveValue("");
+  await expect(visit.getByLabel("Visit time (IST)")).toHaveValue("");
+  await visit.getByRole("button", { name: "Cancel new check" }).click();
+  await expect(notes).toHaveValue("One mapped café had closed.");
+  await startNew.click();
+  await visit.getByLabel("Visit time (IST)").fill("11:30");
+  await notes.fill("Checked the area again after the map update.");
+  await save.click();
+  await expect(
+    saved.getByText(/Map dataset used for comparison/).locator("time"),
+  ).toHaveAttribute("datetime", renewedDate);
+  await expect(saved.getByText(/Saved map counts/)).toContainText(
+    "Customer locations 4 · Similar businesses 2",
+  );
 
   await shortlist.getByRole("button", { name: "Show all map areas" }).click();
   await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
@@ -1268,6 +1380,102 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   await expect(
     page.getByRole("region", { name: "Selected area · Grid cell A2" }),
   ).toContainText("Unranked");
+});
+
+test("downloads saved checks with map dates, observed zeroes, and older records", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "bizspot-on-site-v1:test:73.137:19.236",
+      JSON.stringify({
+        label: 'पुणे, "Grid B2"',
+        date: "2026-12-02",
+        time: "10:30",
+        figures: {
+          anchors: 0,
+          competitors: 2,
+          people: 18,
+          minutes: 15,
+          rent: 30000,
+        },
+        rentSource: "direct",
+        mapDataset: "2026-12-01T03:50:00Z",
+        mapCounts: { anchors: 4, competitors: 0 },
+        notes: '=1+1, "review"\nपुणे',
+      }),
+    );
+    localStorage.setItem(
+      "bizspot-on-site-v1:legacy",
+      JSON.stringify({
+        label: "@Earlier check",
+        date: "2026-12-01",
+        time: "09:15",
+        figures: { competitors: 0 },
+        mapDataset: "2026-11-30T03:50:00Z",
+        notes: "Previous visit",
+      }),
+    );
+  });
+  await page.goto("/discover", { waitUntil: "domcontentloaded" });
+  const saved = page.locator(".saved-visits");
+  const button = saved.getByRole("button", { name: "Download checks (CSV)" });
+  await expect(button).toBeHidden();
+  await saved.getByText("Saved On-Site Checks", { exact: true }).click();
+  await expect(button).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await button.press("Enter");
+  const download = await pending;
+  expect(download.suggestedFilename()).toMatch(
+    /^bizspot-on-site-checks-\d{4}-\d{2}-\d{2}\.csv$/,
+  );
+  const contents = await readFile(await download.path(), "utf8");
+  const header = [
+    '"Area"',
+    '"Visit time (IST)"',
+    '"Map dataset timestamp"',
+    '"Mapped customer locations"',
+    '"Observed customer locations"',
+    '"Mapped similar businesses"',
+    '"Observed similar businesses"',
+    '"People counted"',
+    '"Minutes watched"',
+    '"Monthly asking rent (INR)"',
+    '"Rent quote source"',
+    '"Visit notes"',
+  ].join(",");
+  const recent = [
+    '"पुणे, ""Grid B2"""',
+    '"2026-12-02T10:30:00+05:30"',
+    '"2026-12-01T03:50:00Z"',
+    "4",
+    "0",
+    "0",
+    "2",
+    "18",
+    "15",
+    "30000",
+    '"Owner or agent"',
+    '"Text: =1+1, ""review""\nपुणे"',
+  ].join(",");
+  const legacy = [
+    '"Text: @Earlier check"',
+    '"2026-12-01T09:15:00+05:30"',
+    '"2026-11-30T03:50:00Z"',
+    "",
+    "",
+    "",
+    "0",
+    "",
+    "",
+    "",
+    "",
+    '"Previous visit"',
+  ].join(",");
+  expect(contents).toBe(
+    "\uFEFF" + [header, recent, legacy].join("\r\n") + "\r\n",
+  );
+  await expect(button).toBeFocused();
 });
 
 test("compares two cells and recalculates ranks from the loaded evidence", async ({
@@ -1607,7 +1815,7 @@ test("uses device location only on request and runs a nearby radius search", asy
   await expect(page.getByRole("button", { name: /550 m away/ })).toBeVisible();
   const note = page
     .locator(".result-content")
-    .getByText(/Saved map data covers part of your search radius/);
+    .getByText(/Saved map data covers part of your search area/);
   const appearance = page.getByLabel("Map appearance");
   for (const style of ["satellite", "terrain", "evidence", "street"]) {
     await appearance.selectOption(style);
@@ -1617,7 +1825,7 @@ test("uses device location only on request and runs a nearby radius search", asy
   await expect(
     page
       .locator(".report-sheet")
-      .getByText(/Saved map data covers part of your search radius/),
+      .getByText(/Saved map data covers part of your search area/),
   ).toBeVisible();
   expect(analysisRequests).toBe(1);
 });

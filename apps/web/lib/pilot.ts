@@ -112,11 +112,17 @@ export type Area = {
 };
 
 export const PARTIAL_COVERAGE_NOTE =
-  "Saved map data covers part of your search radius. Areas without full local coverage remain unranked.";
+  "Saved map data covers part of your search area. Areas without full local coverage remain unranked.";
 
 export type Analysis = {
   analysis_id?: string | null;
   status: "complete" | "limited" | "unavailable";
+  ranking_limit?:
+    | "stale_evidence"
+    | "incomplete_coverage"
+    | "empty_sample"
+    | "insufficient_evidence"
+    | null;
   city: string;
   location: Location | (LocationLabel & { id: null; center: Position });
   nearby_radius_km?: number | null;
@@ -141,6 +147,27 @@ export type Analysis = {
     limitations: string;
   } | null;
 };
+
+export function unrankedAnalysisMessage(analysis: Analysis) {
+  if (analysis.status === "unavailable")
+    return "Map evidence was unavailable for this analysis. No areas received a score.";
+
+  const limit =
+    analysis.ranking_limit ??
+    (analysis.source?.sample_size === 0 ? "empty_sample" : null);
+  switch (limit) {
+    case "stale_evidence":
+      return "The available map data is too old to score any areas.";
+    case "incomplete_coverage":
+      return "The saved map data doesn’t fully cover any area in this search. No areas were scored.";
+    case "empty_sample":
+      return "This map sample has no mapped places for this search. No areas were scored.";
+    case "insufficient_evidence":
+      return "The map shows too little information about nearby customer locations or similar businesses to score any areas.";
+    default:
+      return "There isn’t enough recent map data to score any areas here.";
+  }
+}
 
 export function businessLabel(analysis: Analysis) {
   return analysis.category === "custom"

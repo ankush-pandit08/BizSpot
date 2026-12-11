@@ -97,7 +97,7 @@ def test_requests_are_deduplicated_per_location_without_reusing_another_location
     monkeypatch.delenv("BIZSPOT_DATA_MODE", raising=False)
     counts = Counter()
 
-    async def retrieve(endpoint, query):
+    async def retrieve(endpoint, query, *, profile=None):
         counts[query] += 1
         await asyncio.sleep(0)
         return OverpassResponse.model_validate(

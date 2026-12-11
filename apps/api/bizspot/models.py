@@ -147,9 +147,15 @@ class Area(BaseModel):
     reason: str
 
 
+RankingLimit = Literal[
+    "stale_evidence", "incomplete_coverage", "empty_sample", "insufficient_evidence"
+]
+
+
 class Analysis(BaseModel):
     analysis_id: str | None = None
     status: Literal["complete", "limited", "unavailable"]
+    ranking_limit: RankingLimit | None = None
     city: str
     location: Location | NearbyLocation
     nearby_radius_km: int | None = None

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .locations import catalog_areas, get_location
+from .models import Location
 from .provider import OverpassProvider
 from .scoring import PROFILES, RANKABLE_AGE, audit_categories
 
@@ -86,6 +87,33 @@ def _refresh_plan(
     }
 
 
+def _refresh_location(place: Location) -> dict:
+    return {"id": place.id, "name": place.name, "region": place.region}
+
+
+def _audit_custom_refreshes(
+    provider: OverpassProvider, now: datetime, lookahead: timedelta
+) -> dict:
+    batches = defaultdict(list)
+    unavailable_ids = []
+    unknown_ids = []
+    for id_ in provider.snapshot_location_ids(custom=True):
+        place = get_location(id_)
+        if place is None:
+            unknown_ids.append(id_)
+            continue
+        metadata = provider.read_custom_snapshot_metadata(place, as_of=now)
+        if metadata is None:
+            unavailable_ids.append(id_)
+            continue
+        timestamp, provider_url = metadata
+        batches[timestamp.astimezone(UTC), provider_url].append(_refresh_location(place))
+    return {
+        **_refresh_plan(batches, unavailable_ids, now, lookahead),
+        "unknown_snapshot_ids": unknown_ids,
+    }
+
+
 def audit_coverage(
     provider: OverpassProvider, *, as_of: datetime | None = None, refresh_within_days: int = 2
 ) -> dict:
@@ -109,9 +137,7 @@ def audit_coverage(
         source = dataset.source if dataset else None
         if source:
             timestamp = source.dataset_timestamp.astimezone(UTC)
-            batches[timestamp, source.provider_url].append(
-                {"id": place.id, "name": place.name, "region": place.region}
-            )
+            batches[timestamp, source.provider_url].append(_refresh_location(place))
         else:
             unavailable_ids.append(id_)
         samples[place.region, place.district].append(
@@ -159,6 +185,7 @@ def audit_coverage(
         "unknown_snapshot_ids": unknown_ids,
         "summary": _summarize(areas),
         "preset_refresh_plan": _refresh_plan(batches, unavailable_ids, now, lookahead),
+        "custom_refresh_plan": _audit_custom_refreshes(provider, now, lookahead),
         "regions": [
             {"region": region, **_summarize(region_areas)}
             for region, region_areas in regions.items()
@@ -172,13 +199,16 @@ def main() -> None:
     parser.add_argument(
         "--snapshot-dir", type=Path, help="Directory of GeoNames ID-named snapshots"
     )
+    parser.add_argument(
+        "--custom-snapshot-dir", type=Path, help="Directory of custom business snapshots"
+    )
     parser.add_argument("--kalyan-snapshot", type=Path, help="Legacy Kalyan fallback snapshot")
     parser.add_argument("--output", type=Path, help="Write the report to a UTF-8 JSON file")
     parser.add_argument(
         "--refresh-within-days",
         type=int,
         default=2,
-        help="Flag preset batches due within this many days",
+        help="Flag snapshot batches due within this many days",
     )
     args = parser.parse_args()
     provider = OverpassProvider()
@@ -186,6 +216,10 @@ def main() -> None:
         provider.snapshot_dir = args.snapshot_dir
     if not provider.snapshot_dir.is_dir():
         parser.error("The configured snapshot directory must exist")
+    if args.custom_snapshot_dir is not None:
+        if not args.custom_snapshot_dir.is_dir():
+            parser.error("--custom-snapshot-dir must be an existing directory")
+        provider.custom_snapshot_dir = args.custom_snapshot_dir
     if args.kalyan_snapshot is not None:
         if not args.kalyan_snapshot.is_file():
             parser.error("--kalyan-snapshot must be an existing file")

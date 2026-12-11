@@ -62,6 +62,7 @@ def _read_extract(
     source_timestamp: str | None,
     *,
     custom: bool = False,
+    newer_than: datetime | None = None,
 ) -> tuple[str, dict[int, list[Element]]]:
     import osmium
 
@@ -75,6 +76,13 @@ def _read_extract(
         raise ValueError(
             "The extract lacks a replication timestamp. Supply its published UTC release timestamp."
         )
+
+    if newer_than is not None:
+        dataset_date = datetime.fromisoformat(timestamp)
+        if dataset_date.utcoffset() is None:
+            raise ValueError("The extract timestamp must include a timezone")
+        if dataset_date <= newer_than:
+            raise ValueError(f"Renewal needs map data newer than {newer_than.isoformat()}")
 
     # Index the requested windows by degree so distant places are skipped per element.
     windows: dict[tuple[int, int], list[tuple[int, Bounds]]] = defaultdict(list)
@@ -201,18 +209,28 @@ def import_batch(
 
 
 def import_combined_batch(
-    source: Path, destination: Path, places: dict[int, Location], provider_url: str
+    source: Path,
+    destination: Path,
+    places: dict[int, Location],
+    provider_url: str,
+    *,
+    custom_places: dict[int, Location] | None = None,
+    newer_than: datetime | None = None,
 ) -> None:
-    bounds = {id_: evidence_bounds(place) for id_, place in places.items()}
-    timestamp, custom_elements = _read_extract(source, bounds, None, custom=True)
+    if custom_places is None:
+        custom_places = places
+    bounds = {id_: evidence_bounds(place) for id_, place in (places | custom_places).items()}
+    timestamp, custom_elements = _read_extract(
+        source, bounds, None, custom=True, newer_than=newer_than
+    )
     retrieved = datetime.now(UTC)
     preset_elements = {
         id_: [
             element.model_copy(update={"tags": tags})
-            for element in elements
+            for element in custom_elements[id_]
             if (tags := _preset_tags(element.tags))
         ]
-        for id_, elements in custom_elements.items()
+        for id_ in places
     }
     _write_batch(
         destination / "snapshots",
@@ -226,7 +244,7 @@ def import_combined_batch(
     )
     _write_batch(
         destination / "custom-snapshots",
-        places,
+        custom_places,
         custom_elements,
         timestamp,
         retrieved,

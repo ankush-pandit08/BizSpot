@@ -8,7 +8,7 @@ from bizspot.main import app, evidence_provider
 from bizspot.models import Poi
 from bizspot.provider import DEFAULT_ENDPOINT, Dataset, OverpassResponse, normalize
 from bizspot.requirements import extract_requirements
-from bizspot.scoring import score
+from bizspot.scoring import RANKABLE_AGE, score
 
 CENTRE = (73.13367, 19.240625)
 
@@ -72,18 +72,28 @@ def test_scoring_is_repeatable_and_additional_anchors_raise_demand():
 
 def test_withholds_ranking_for_provider_failure_and_stale_evidence():
     unavailable = score("cafe", None)
+    assert unavailable.status == "unavailable" and unavailable.ranking_limit is None
     assert all(
         area.suitability is None and area.competitor_count is None for area in unavailable.areas
     )
-    stale = score("cafe", dataset(point(1, "campus"), point(2, "cafe"), age=10))
+    dated = dataset(point(1, "campus"), point(2, "cafe"), age=10)
+    stale = score("cafe", dated)
     assert stale.status == "limited"
+    assert stale.ranking_limit == "stale_evidence"
     assert all(area.suitability is None for area in stale.areas)
+    at_cutoff = score("cafe", dated, as_of=dated.source.dataset_timestamp + RANKABLE_AGE)
+    assert at_cutoff.status == "complete" and at_cutoff.ranking_limit is None
+
+    empty = score("cafe", dataset())
+    assert empty.status == "limited" and empty.ranking_limit == "empty_sample"
+    old_empty = score("cafe", dataset(age=10))
+    assert old_empty.ranking_limit == "stale_evidence"
 
 
 def test_zero_local_competitors_does_not_increase_score_even_when_mapped_elsewhere():
     cafe = point(2, "cafe").model_copy(update={"coordinates": (73.163, 19.254)})
     output = score("cafe", dataset(point(1, "campus"), cafe, point(3, "transport")))
-    assert output.status == "limited"
+    assert output.status == "limited" and output.ranking_limit == "insufficient_evidence"
     assert all(area.suitability is None for area in output.areas)
     local = next(area for area in output.areas if area.anchor_count and area.competitor_count == 0)
     assert next(factor for factor in local.factors if factor.key == "competition").value is None

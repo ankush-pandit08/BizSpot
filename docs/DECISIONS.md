@@ -8,10 +8,16 @@
 - **Separate evidence from basemap loading.** Initialize GeoJSON overlays at MapLibre style readiness. Switch only raster visibility when the appearance changes. Keep the local grid as selectable context in point-focused views.
 - **Reuse partial nearby coverage.** Prefer a snapshot covering the complete padded query window. Otherwise select one dated snapshot by overlap and timestamp. For each nearby cell, require a fully covered 600-metre evidence window before scoring. Preserve the requested search radius and show the coverage gap in the dashboard and report.
 - **Stage regional refreshes for review.** Check the publisher checksum and geographic coverage before importing. Use one extract scan to build preset and custom batches. Publish both outputs and the preset comparison together in a new candidate directory that inherits the output parent's permissions.
-- **Plan refreshes from source age.** Group preset snapshot windows by provider and dataset timestamp in the national audit. Use the same seven-day ranking cutoff as the scorer and flag groups within the operator’s lookahead window.
+- **Plan refreshes from source age.** Group preset and custom snapshot windows separately by provider and dataset timestamp in the national audit. Use the same seven-day ranking cutoff as the scorer and flag groups within the operator’s lookahead window.
 - **Preserve verified empty windows.** The checksum and boundary verified regional refresh keeps empty preset and custom snapshots so the API can return the source, date, and a limited result. A missing dataset continues to return unavailable.
 
-- **Renew the same evidence windows.** Group installed snapshots by their recorded extract source. Keep the preset and custom memberships during a renewal, including separate legacy or custom-only paths. Verify the publisher checksum and full evidence boundary, compare results with the existing audit, and keep the original data date in each record.
+- **Renew the same evidence windows.** Group installed snapshots by their recorded extract source. Keep the preset and custom memberships during a renewal, including separate legacy or custom-only paths. Use the audit’s separate membership lists to stage each source. Verify the publisher checksum and full evidence boundary, require a later dataset date, and keep that source date in each record.
+
+- **Reuse overlapping snapshots for named places.** Prefer the place’s own valid snapshot when live evidence is unavailable. Otherwise reuse one compatible window with the existing overlap policy. Share the 600-metre coverage gate with nearby scoring and watch the original and borrowed snapshot paths for changes.
+
+- **Keep live map failover bounded.** Use one primary endpoint and optionally one operator-configured backup under a shared time budget. A valid empty sample ends the live search. Preserve the actual provider attribution and dataset date, and fall back to dated local evidence when live lookups fail.
+
+- **Refresh saved map results when snapshot files change.** Check the files used by named and nearby searches before serving cached evidence. Watch the nearby snapshot directory for new or removed windows. Respect the live-query retry cooldown when refreshing the saved evidence.
 
 - **Ground questions in the loaded analysis.** An opaque reference points to a bounded, short-lived analysis result. The server calculates answers and selects source links from that result. Groq can classify a typed question into a supported topic. The request to Groq carries the question text without attached map records, plan text, analysis identifiers, or device coordinates.
 

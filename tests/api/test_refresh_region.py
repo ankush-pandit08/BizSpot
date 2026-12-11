@@ -1,6 +1,7 @@
 import hashlib
 import json
-from datetime import UTC, datetime
+import sys
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -8,7 +9,7 @@ from bizspot import import_extract as importer
 from bizspot.locations import KALYAN_ID, get_location
 from bizspot.models import BusinessProfile
 from bizspot.provider import EXTRACT_URL, OverpassProvider
-from bizspot.refresh_region import covers_window, read_boundary, refresh_region
+from bizspot.refresh_region import covers_window, main, read_boundary, refresh_region
 from bizspot.scoring import score
 
 
@@ -91,6 +92,93 @@ def test_refresh_builds_both_snapshot_types_in_one_scan_and_compares_with_baseli
     assert {row["id"] for row in custom["payload"]["elements"]} == {1, 2, 3}
     with pytest.raises(FileExistsError):
         refresh_region(source, checksum, boundary, candidate, [KALYAN_ID], EXTRACT_URL)
+
+
+def test_renewal_keeps_bundle_membership_and_rejects_unchanged_dates(
+    regional_source, tmp_path, monkeypatch, capsys
+):
+    source, checksum, boundary = regional_source
+    custom_only = 1269810  # Igatpuri
+    preset_only = 1259229  # Pune
+    boundary.write_text(
+        json.dumps({"type": "Polygon", "coordinates": [_box(72, 18, 75, 21)]}),
+        encoding="utf-8",
+    )
+    unrelated_region = 1275004
+    old = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+
+    def batch(location_ids, source_url=EXTRACT_URL):
+        return {
+            "provider_url": source_url,
+            "dataset_timestamp": old,
+            "locations": [{"id": id_} for id_ in location_ids],
+        }
+
+    audit = tmp_path / "coverage-audit.json"
+    audit.write_text(
+        json.dumps(
+            {
+                "unknown_snapshot_ids": [],
+                "preset_refresh_plan": {
+                    "unavailable_snapshot_ids": [],
+                    "batches": [
+                        batch([KALYAN_ID, preset_only]),
+                        batch(
+                            [unrelated_region],
+                            "https://download.geofabrik.de/asia/india/eastern-zone.html",
+                        ),
+                    ],
+                },
+                "custom_refresh_plan": {
+                    "unavailable_snapshot_ids": [],
+                    "unknown_snapshot_ids": [],
+                    "batches": [batch([KALYAN_ID, custom_only])],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def renew(destination, audit_path):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "refresh_region",
+                str(source),
+                str(checksum),
+                str(boundary),
+                str(destination),
+                "--source-url",
+                EXTRACT_URL,
+                "--renew-from-audit",
+                str(audit_path),
+            ],
+        )
+        main()
+
+    candidate = tmp_path / "renewed"
+    renew(candidate, audit)
+    report = json.loads((candidate / "comparison.json").read_bytes())
+    assert [row["location"]["id"] for row in report["locations"]] == [KALYAN_ID, preset_only]
+    assert report["locations"][1]["custom_snapshot"] is None
+    assert not (candidate / "custom-snapshots" / f"{preset_only}.json").exists()
+    assert [row["location"]["id"] for row in report["custom_only_locations"]] == [custom_only]
+    assert not (candidate / "snapshots" / f"{custom_only}.json").exists()
+    assert (candidate / "custom-snapshots" / f"{custom_only}.json").is_file()
+    assert report["custom_only_locations"][0]["mapped_records"] == 0
+
+    same_date_audit = tmp_path / "same-date-audit.json"
+    same_date_audit.write_text(
+        audit.read_text(encoding="utf-8").replace(old, report["dataset_timestamp"]),
+        encoding="utf-8",
+    )
+    unchanged = tmp_path / "unchanged"
+    with pytest.raises(SystemExit, match="2"):
+        renew(unchanged, same_date_audit)
+    assert "Renewal needs map data newer than" in capsys.readouterr().err
+    assert not unchanged.exists()
+    assert not list(tmp_path.glob(".refresh-*"))
 
 
 def test_refresh_refuses_wrong_checksum_and_uncovered_places(regional_source, tmp_path):

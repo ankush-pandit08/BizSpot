@@ -1,5 +1,134 @@
 # BizSpot AI progress
 
+## Dresel Asia backup configured on 11 December
+
+The local pilot uses Dresel Asia Overpass as its free backup. The operator permits low-volume commercial use without a key. BizSpot keeps the backup endpoint and original OpenStreetMap dataset date in the result. The repository includes the pilot URL in the configuration example and documents the provider’s terms and query logging. [Dresel Asia](https://ovp.dresel.systems/en/) · [Provider FAQ](https://ovp.dresel.systems/en/faq.html)
+
+Playwright verified the dashboard at 1,280 px and 320 px after forcing the primary to return HTTP 503. Desktop received the real backup response and mobile reused it from cache. Both showed 12 mapped gyms and 10 ranked areas using 342 OpenStreetMap records dated 10 December 2026 at 02:50:55 IST. The source link and dataset date persisted in Discover and the report, and switching all four map appearances preserved the competitor view. The browser test simulated basemap tiles. Browser plugin unavailable. The restored local preview also returned the same ranked result from Dresel through the normal dashboard proxy after a real primary failure. All 115 API tests and Ruff checks passed.
+
+The local dashboard is ready to check at `http://127.0.0.1:3031/discover`. HTTPS staging and field checks remain open. Verify that staging traffic fits the provider’s fair-use policy and renew the bundled data before the 17 December ranking cutoff.
+
+## Backup map provider on 10 December
+
+The default Overpass endpoint returned an HTML database error for a bounded Pune query. BizSpot now supports an optional backup via `BIZSPOT_OVERPASS_FALLBACK_URL`. A failed primary request can use the backup within the existing 23-second live-query budget. Successful and verified empty results retain the provider and date that returned them. When live lookups fail, the API uses available dated snapshots or leaves the grid unranked.
+
+All 115 API tests and Ruff checks passed. The new cases cover HTML and HTTP failures, incomplete replies, primary timeouts, a valid empty result, and snapshot fallback. Playwright Chromium checked that the backup source and dataset date were visible on desktop and mobile, including clickable map evidence across all four appearances. It also verified that a search with no usable source showed zero ranked areas and the unavailable message. Browser plugin unavailable. The browser tests used controlled map-provider and basemap responses.
+
+Configure an approved backup and run ranked, sparse and outage checks on the HTTPS staging origin. Renew the bundled data before the 17 December ranking cutoff. Field observations and manual screen-reader verification remain open.
+
+## Live map evidence for custom businesses on 10 December
+
+Custom Overpass responses now keep the approved competitor keys from the selected idea and the keys used for customer locations and transit. The API can use records for gyms, tailors, guest houses, and healthcare businesses that the response filter previously dropped. The same fix lets a `healthcare` record supply customer evidence for a business such as an optician. Preset snapshot capture keeps its existing tag selection.
+
+All 107 API tests and Ruff checks passed. Five regression cases exercised the HTTP response parser for named and nearby searches and verified that mapped competitors and customer locations reached the scorer. A preset capture test checked the saved tags. Playwright Chromium checked a gym in Pune at 1,280 px and a tailor in Kochi at 320 px. Both flows used plan autofill and displayed ranked areas, customer locations and a clickable competitor marker in all four map appearances. The report displayed the original dataset date. Browser plugin unavailable. The test simulated basemap tiles.
+
+The public Pune query received an HTML error page through the configured provider from this environment. The browser rehearsal used controlled provider responses. Recheck the public connection on HTTPS staging with a custom business and keep the bundled sources current before the 17 December ranking cutoff. Field observations and manual screen-reader checks remain open.
+
+## Shared map evidence for named places on 10 December
+
+Named-place searches now reuse one overlapping map snapshot when the live provider and a snapshot for the selected place are unavailable. The API preserves the selected place and original source date, and filters map records to the part of the search the snapshot covers. Each area needs a fully covered 600-metre neighbourhood to report counts or receive a score. The dashboard and printable report explain partial coverage for a named place or device radius.
+
+With the bundled 10 December data, Shivaji Nagar in Pune returned 38 ranked café areas and left nine cells without full coverage unscored. Kurla in Mumbai returned 20 ranked café areas and had full coverage for all of its cells. Both places previously returned unavailable in snapshot mode. The audit of 138 directly bundled places reproduced all 1,611 existing preset rankings.
+
+All 101 API tests and Ruff checks passed. The new tests cover preset and custom snapshot reuse, clipped observations, additions and preference for a dedicated snapshot. Eight desktop and mobile Playwright regressions passed serially against the production build after the parallel attempt timed out. A separate live dashboard check verified reused map evidence in Shivaji Nagar at 1,280 px and Kurla at 320 px. It verified the four map appearances, selected-area details, source date and printable report. The browser checks simulated basemap tiles. The Shivaji Nagar benchmark completed analysis, evidence Q&A and property search for both samples. ESLint, Prettier, TypeScript and the production build passed.
+
+Continue independent On-Site Checks for ranked and sparse areas, then compare the observed businesses and customer locations with the saved map counts. Renew the extracts before the 17 December ranking cutoff. Manual screen-reader testing and HTTPS staging verification remain open.
+
+## North-Eastern small-place coverage on 10 December
+
+Added preset and custom-business snapshots for 13 places in previously unsampled GeoNames district or division groups across seven North-Eastern states. The samples cover six places with catalog populations of 1–5,000 and seven towns with catalog populations of 5,001–25,000. Each window passed the source checksum and boundary checks. The extract records map data through 10 December 2026 at 02:50:55 IST. Its ranking cutoff is 17 December 2026 at 02:50:55 IST. [Geofabrik North-Eastern Zone extract](https://download.geofabrik.de/asia/india/north-eastern-zone.html)
+
+| State | Place | District or division group | Mapped preset records | Ranked pharmacy areas |
+| --- | --- | --- | ---: | ---: |
+| Arunachal Pradesh | Anini | Dibāng Valley | 3 | 0 |
+| Arunachal Pradesh | Boleng | Siang | 2 | 0 |
+| Assam | Damara Patpara | Goālpāra | 0 | 0 |
+| Assam | Salakati | Kokrajhar | 2 | 0 |
+| Mizoram | Khawhai | Khawzawl | 1 | 0 |
+| Mizoram | North Vanlaiphai | Serchhip | 0 | 0 |
+| Arunachal Pradesh | Jining | West Siang | 0 | 0 |
+| Assam | Mariani | Jorhat | 5 | 0 |
+| Manipur | Mayang Imphal | Imphal West | 1 | 0 |
+| Meghalaya | Williamnagar | East Gāro Hills | 2 | 0 |
+| Mizoram | Kolasib | Kolasib district | 2 | 0 |
+| Nagaland | Kiphire | Kiphire | 2 | 0 |
+| Tripura | Kailashahar | Unakoti | 11 | 2 |
+
+Kailashahar, Tripura, had enough mapped customer and competitor evidence for two pharmacy areas. All other preset results have zero ranked areas. Damara Patpara, Jining and North Vanlaiphai have dated, verified empty preset samples. The national audit now covers 138 preset and 139 custom windows, with 129 district or division groups sampled and 67 with at least one ranked result. The total rose from 1,609 to 1,611 ranked preset areas and from 12 to 15 verified empty preset windows. Every prior preset result matched the baseline.
+
+All 99 API tests and Ruff checks passed. The running dashboard proxy returned the new source date for all 52 analyses, covering the three presets and a custom bakery search for each place. The running API picked up the snapshots as soon as they were installed. Local release preflights passed for ranked Pune and unranked Damara Patpara. Playwright Chromium checked Kailashahar at 1,280 px and Damara Patpara at 320 px through the actual dashboard and API. Both showed the source date and expected result count while switching all four map appearances. The empty result also appeared in the printable report. Browser plugin unavailable. Basemap tile responses were simulated in these checks.
+
+Collect On-Site Checks in samples like Kailashahar and Mariani to compare mapped competitors and customer locations with what people find in the field. Renew both bundles before the 17 December cutoff. Manual screen-reader testing and HTTPS staging verification remain open.
+
+## Clearer explanations for unranked searches · 10 December 2026
+
+Discover and the printable report now show why a search received zero scores. The API distinguishes stale map evidence, a nearby search with no fully covered cell, a verified empty sample, and insufficient observations. A provider outage keeps its own message. The same seven-day cutoff and evidence requirements determine which areas rank.
+
+All 99 API tests and 12 targeted desktop and mobile Playwright tests passed. The API rehearsal confirmed the four ranking limits and the ranked and unavailable states. Lint, formatting, type checks and the production build passed. After restarting the local API, the live dashboard returned 36 ranked café areas for Pune and displayed Kalimpong’s dated empty sample at 320 px. Both local release checks passed.
+
+Manual screen-reader testing, actual field observations and HTTPS staging verification remain open.
+
+## Field review CSV export · 10 December 2026
+
+**Saved On-Site Checks** now downloads the checks saved in the current browser as a UTF-8 CSV. Each row includes the visit time in IST, the original map date and counts, and the observations recorded during the visit. Missing values remain blank, and recorded zeros are preserved. Formula-like text receives a visible text prefix in the export. [OWASP guidance on spreadsheet formulas in CSV](https://community.owasp.org/attacks/CSV_Injection)
+
+All 10 targeted desktop and mobile Playwright tests passed. The download test verified the file contents for older records, mapped and observed zeros, local-language text, commas, quotes and multiline notes. The running dashboard exported a simulated check against the real Pune snapshot at 320 px. Lint, formatting, type checks and the production build passed.
+
+Collect actual checks for a sample of ranked and unranked areas, then compare observations against the saved map counts. HTTPS staging and manual screen-reader verification remain open.
+
+## Saved map evidence for On-Site Checks · 10 December 2026
+
+Saved checks now keep the map dataset date and the area’s mapped customer locations and similar-business counts. Editing a visit preserves that evidence after a map refresh. The printable report shows the saved comparison alongside the current analysis. **Start a new check** opens a blank visit and uses the current map evidence when saved. Older checks retain their observations and saved dates.
+
+All 10 targeted desktop and mobile Playwright tests passed. They covered saved-check history, editing after a map refresh, replacing a check, older saved records, and print layout. A synthetic visit using the live local Pune snapshot verified saving, cancelling a new check and printing at 320 px. Lint, formatting, type checks and the production build passed.
+
+Field validation with actual visits, manual screen-reader checks and HTTPS staging verification remain open.
+
+## Automatic snapshot cache refresh · 10 December 2026
+
+New preset, custom-business and nearby searches detect changes to installed snapshot files, including additions to previously empty searches. Cached offline results are refreshed from disk during the live-query retry cooldown. Existing analysis references keep the original evidence date so their follow-up answers stay tied to the loaded result.
+
+Five regressions cover preset and custom replacements, nearby file additions and removals, Kalyan fallback changes, and updates during an in-flight retry. All 99 API tests and Ruff checks passed. A same-process rehearsal through the normal analysis endpoint loaded the 9 December Pune files, then picked up the 10 December date after replacement for the named café search, nearby café search and named bakery search.
+
+Restarted the local API with its existing staff database and snapshot settings. Playwright verified Pune on desktop and a simulated Pune device-location search at 320 px through the running dashboard, including all four map appearances. The normal proxy also returned the current snapshot for a custom bakery, and both local release checks passed.
+
+The next scheduled data cutoff remains 17 December 2026 at 02:50:55 IST. Manual screen-reader and HTTPS staging checks remain open.
+
+## India map evidence renewal on 10 December
+
+Renewed 125 preset and 126 custom-business windows from six checksum-verified Geofabrik extracts. The files record map data through 10 December 2026 at 02:50:55 IST. The seven-day ranking cutoff is 17 December 2026 at 02:50:55 IST. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
+
+| Extract | Preset windows | Custom windows | Ranked preset cells before / after |
+| --- | ---: | ---: | ---: |
+| Central | 36 | 36 | 249 / 249 |
+| Eastern | 30 | 30 | 167 / 167 |
+| North-Eastern | 23 | 23 | 112 / 112 |
+| Northern | 13 | 13 | 250 / 250 |
+| Southern | 15 | 15 | 615 / 615 |
+| Western | 8 | 9 | 216 / 216 |
+
+The audit found 1,609 ranked preset cells across 66 district or division groups, compared with 1,609 ranked cells before renewal. Every place and preset category that previously had ranked areas still has them. The 12 verified empty preset windows still show a dataset date and zero ranked areas. The bundle keeps the Kalyan pilot path and Ralegan Siddhi's custom-only window.
+
+All 94 API tests and Ruff checks passed. All 375 preset HTTP analyses matched the updated audit, and all 126 custom bakery analyses loaded the matching source date. Nearby Pune ranked 29 areas. Playwright checked all four map appearances for ranked Pune on desktop and dated unranked Kalimpong at 320 px. The normal dashboard proxy served the renewed date for both places after eviction of the earlier in-memory results. Both local release checks passed.
+
+Continue source renewal before the next cutoff. Field validation and HTTPS staging verification remain open.
+
+## Renewal from the coverage audit · 9 December 2026
+
+Compared the latest publisher checksum with the previously verified extract for each of the six India zones. All six match the files used in the installed bundles, so the evidence still reflects 9 December 2026 at 02:51:32 IST. The next ranking cutoff remains 16 December 2026 at 02:51:32 IST. [Geofabrik India extracts](https://download.geofabrik.de/asia/india.html)
+
+Added `refresh_region --renew-from-audit` to stage the same preset and custom windows for one source, including custom-only and verified empty windows. Renewal checks the checksum and boundary, then rejects an extract whose dataset date does not advance the most recent matching batch.
+
+All 94 API tests and Ruff checks passed. A verified synthetic extract exercised successful renewal and both membership lists. The actual Western Zone archive was rejected at the timestamp check and produced no candidate. The next step is to stage and compare both bundles when newer verified regional extracts are available.
+
+## Custom-business evidence refresh audit · 9 December 2026
+
+The India coverage audit now reports a separate `custom_refresh_plan`. It uses the same file-size limit, snapshot fingerprint and source-date rules as the API. A plan includes validated empty samples and custom-only places, and lists unreadable files and unknown GeoNames IDs separately. The operator can check a candidate bundle with `--custom-snapshot-dir`.
+
+All 93 API tests passed, along with Ruff lint and formatting. The national run matched the previous preset report across all 125 preset windows. The new plan validated 126 custom windows in six batches, including Ralegan Siddhi, with no unavailable or unknown IDs. All six fall within a seven-day lookahead and share a cutoff of 16 December 2026 at 02:51:32 IST. The first published commit also passed both GitHub Actions jobs. [First GitHub Actions run](https://github.com/ankush-pandit08/BizSpot/actions/runs/48295484438)
+
+Renew both bundles from verified extracts before the cutoff. Continue manual screen-reader and field validation and run the preflight on the authorized HTTPS staging origin.
+
 ## Discover map framing · 9 December 2026
 
 Discover keeps the full search extent in view when it highlights the top-ranked area. Selecting an area already on screen keeps the camera in place. Selecting an off-screen area in a named-place search pans to it. **Show search area** restores the search extent after panning or zooming and keeps the current map appearance, evidence view and selected area.

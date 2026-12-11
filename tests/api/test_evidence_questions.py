@@ -11,6 +11,7 @@ from bizspot.evidence_questions import (
     EvidenceQuestion,
     answer_question,
 )
+from bizspot.locations import DATA_BOUNDS
 from bizspot.models import EvidenceSource, Poi
 from bizspot.provider import DEFAULT_ENDPOINT, Dataset
 from bizspot.scoring import score
@@ -49,7 +50,7 @@ def mapped_data(*, age=0, empty=False):
             retrieved_at=now,
             dataset_timestamp=now - timedelta(days=age),
             provider_url=DEFAULT_ENDPOINT,
-            geographic_bounds=outline.bounds,
+            geographic_bounds=DATA_BOUNDS,
             sample_size=len(points),
             state="snapshot",
         ),

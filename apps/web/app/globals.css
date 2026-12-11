@@ -1236,10 +1236,17 @@ textarea::placeholder {
   color: var(--muted);
 }
 .visit-form,
-.visit-record {
+.visit-record,
+.visit-inputs {
   display: grid;
   gap: 12px;
+}
+.visit-form,
+.visit-record {
   padding: 14px;
+}
+.visit-inputs {
+  min-width: 0;
 }
 .visit-form > p,
 .visit-summary {
@@ -1280,6 +1287,13 @@ textarea::placeholder {
   color: var(--green);
   font-weight: 700;
   cursor: pointer;
+}
+.saved-visits .visit-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 4px;
 }
 .saved-visits .visit-summary {
   padding-top: 8px;
