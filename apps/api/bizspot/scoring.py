@@ -1,6 +1,6 @@
 import math
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from .locations import KALYAN_ID, kalyan, scoring_bounds
 from .models import (
@@ -30,7 +30,6 @@ VERSION = "kalyan-grid-v2"
 ROWS = 8
 COLUMNS = 9
 MIN_COVERAGE = 70
-RANKABLE_AGE = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -156,7 +155,7 @@ def score(
     partial_coverage = False
     has_covered_cell = False
     now = as_of or datetime.now(UTC)
-    fresh_enough = bool(dataset and now - dataset.source.dataset_timestamp <= RANKABLE_AGE)
+    fresh_enough = bool(dataset and now <= dataset.rankable_until)
     for row in range(ROWS):
         for column in range(COLUMNS):
             left, bottom = west + column * dx, south + row * dy

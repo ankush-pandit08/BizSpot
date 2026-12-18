@@ -15,8 +15,8 @@ from .import_extract import import_combined_batch
 from .locations import Bounds, evidence_bounds, get_location
 from .models import Location, Position
 from .nearby import in_bounds
-from .provider import OverpassProvider, public_source_url
-from .scoring import RANKABLE_AGE, audit_categories
+from .provider import RANKABLE_AGE, OverpassProvider, public_source_url
+from .scoring import audit_categories
 
 Polygon = list[list[Position]]
 

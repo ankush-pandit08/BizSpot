@@ -6,9 +6,9 @@ import pytest
 
 from bizspot.main import app, evidence_provider
 from bizspot.models import Poi
-from bizspot.provider import DEFAULT_ENDPOINT, Dataset, OverpassResponse, normalize
+from bizspot.provider import DEFAULT_ENDPOINT, RANKABLE_AGE, Dataset, OverpassResponse, normalize
 from bizspot.requirements import extract_requirements
-from bizspot.scoring import RANKABLE_AGE, score
+from bizspot.scoring import score
 
 CENTRE = (73.13367, 19.240625)
 

@@ -1,6 +1,6 @@
 import asyncio
 import hashlib
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -37,7 +37,11 @@ def overpass(monkeypatch, tmp_path):
                 "tags": tags,
             }
             for index, tags in enumerate(
-                [{"leisure": "fitness_centre"}, {"office": "company"}, {"amenity": "cafe"}],
+                [
+                    {"leisure": "fitness_centre"},
+                    {"office": "company"},
+                    {"amenity": "cafe"},
+                ],
                 start=1,
             )
         ],
@@ -69,7 +73,9 @@ def test_custom_nearby_uses_dated_backup_evidence_after_primary_fails(monkeypatc
             return httpx.Response(200, json=payload)
         if error == "html":
             return httpx.Response(
-                200, headers={"Content-Type": "text/html"}, text="<p>Overpass runtime error</p>"
+                200,
+                headers={"Content-Type": "text/html"},
+                text="<p>Overpass runtime error</p>",
             )
         if error == "http":
             return httpx.Response(503)
@@ -143,3 +149,65 @@ def test_failed_live_endpoints_use_snapshot_and_preserve_its_source(
     assert dataset.source.dataset_timestamp == date
     assert dataset.source.provider_url == provider.EXTRACT_URL
     assert [url for url, _ in calls] == ([PRIMARY, BACKUP] if backup_url == BACKUP else [PRIMARY])
+
+
+@pytest.mark.parametrize("backup_age", [timedelta(hours=2), timedelta(days=8)])
+def test_stale_primary_uses_newer_backup_with_its_original_date(monkeypatch, overpass, backup_age):
+    place, now, payload = overpass
+    primary_date = now - timedelta(days=9)
+    backup_date = now - backup_age
+
+    def respond(host):
+        date = primary_date if host == "overpass.private.coffee" else backup_date
+        return httpx.Response(
+            200, json={**payload, "osm3s": {"timestamp_osm_base": date.isoformat()}}
+        )
+
+    calls = mock_endpoints(monkeypatch, respond)
+    service = provider.OverpassProvider()
+    dataset = asyncio.run(service.fetch(place))
+    assert dataset.source.provider_url == BACKUP
+    assert dataset.source.dataset_timestamp == backup_date
+    result = score("cafe", dataset, place)
+    if backup_age > timedelta(days=7):
+        assert result.ranking_limit == "stale_evidence"
+        assert all(area.suitability is None for area in result.areas)
+    else:
+        assert result.status == "complete"
+    assert [url for url, _ in calls] == [PRIMARY, BACKUP]
+
+
+def test_stale_live_result_picks_up_a_current_snapshot_during_cooldown(
+    monkeypatch, overpass, tmp_path
+):
+    place, now, payload = overpass
+    stale_date = now - timedelta(days=8)
+    stale = {**payload, "osm3s": {"timestamp_osm_base": stale_date.isoformat()}}
+    calls = mock_endpoints(monkeypatch, lambda _: httpx.Response(200, json=stale))
+    service = provider.OverpassProvider()
+
+    async def check():
+        first = await service.fetch(place)
+        assert first.source.dataset_timestamp == stale_date
+        assert score("cafe", first, place).ranking_limit == "stale_evidence"
+
+        snapshot = provider.Snapshot(
+            payload=provider.OverpassResponse.model_validate(payload),
+            retrieved_at=now,
+            provider_url=provider.EXTRACT_URL,
+            query_sha256=hashlib.sha256(
+                provider.build_query(evidence_bounds(place)).encode()
+            ).hexdigest(),
+        )
+        (tmp_path / f"{place.id}.json").write_text(snapshot.model_dump_json(), encoding="utf8")
+        from_snapshot = await service.fetch(place)
+        assert from_snapshot.source.state == "snapshot"
+        assert from_snapshot.source.dataset_timestamp == now
+        assert from_snapshot.source.provider_url == provider.EXTRACT_URL
+        assert score("cafe", from_snapshot, place).status == "complete"
+
+        another_search = await provider.OverpassProvider().fetch(place)
+        assert another_search.source.dataset_timestamp == now
+
+    asyncio.run(check())
+    assert [url for url, _ in calls] == [PRIMARY, BACKUP, PRIMARY, BACKUP]

@@ -6,6 +6,7 @@ import {
   EXAMPLE,
   type Analysis,
   type Area,
+  type BusinessProfile,
   type Location,
 } from "../lib/pilot";
 
@@ -574,6 +575,139 @@ test("runs a custom business from a plan and switches map evidence views", async
       .getByRole("main", { name: "Business location report" })
       .getByText("Bakery · Kalyan, Maharashtra", { exact: true }),
   ).toBeVisible();
+});
+
+test("keeps custom On-Site Checks tied to the original customer locations", async ({
+  page,
+}) => {
+  test.slow();
+  const business = {
+    name: "Bakery",
+    competitor_tags: [{ key: "shop", value: "bakery" }],
+    customer_places: ["market", "office"],
+  };
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bizspot-on-site-v1:1268295:custom:Bakery:["shop=bakery"]:A1:73.137:19.236',
+      JSON.stringify({
+        label: "Earlier bakery check",
+        date: "2026-12-02",
+        time: "09:00",
+        figures: { anchors: 9 },
+        mapDataset: "2026-12-01T03:50:00Z",
+      }),
+    );
+  });
+  await page.route("**/api/v1/requirements", (route) =>
+    route.fulfill({
+      json: {
+        method: "groq",
+        location: testLocation,
+        requirements: {
+          ...EMPTY_REQUIREMENTS,
+          city: "Kalyan",
+          location_id: testLocation.id,
+        },
+        business_profile: business,
+      },
+    }),
+  );
+  let analyses = 0;
+  await page.route("**/api/v1/analysis", (route) => {
+    const profile: BusinessProfile = route
+      .request()
+      .postDataJSON().business_profile;
+    analyses++;
+    expect([...profile.customer_places].sort()).toEqual(
+      analyses === 2 ? ["office"] : ["market", "office"],
+    );
+    const customerPlaces =
+      analyses === 3 ? ["office", "market"] : profile.customer_places;
+    return route.fulfill({
+      json: {
+        ...fixture,
+        category: "custom",
+        business_profile: { ...profile, customer_places: customerPlaces },
+        areas: [
+          { ...first, anchor_count: profile.customer_places.length },
+          second,
+        ],
+      },
+    });
+  });
+
+  await page.goto("/discover", { waitUntil: "domcontentloaded" });
+  await page
+    .getByLabel("Describe your business", { exact: true })
+    .fill("I want a bakery near shops and offices in Kalyan.");
+  await page.getByRole("button", { name: "Fill filters from plan" }).click();
+  await expect(page.getByLabel("Business category")).toHaveValue("custom");
+  const openCheck = page
+    .getByRole("region", { name: "Areas to check" })
+    .getByRole("button", { name: "On-Site Check" });
+  const visit = page.getByRole("region", {
+    name: "On-Site Check",
+    exact: true,
+  });
+  const saved = visit.getByRole("region", { name: "Saved On-Site Check" });
+  const count = visit.getByLabel("Potential customer locations seen");
+  const run = page.getByRole("button", { name: "Run analysis" });
+
+  async function analyze() {
+    const response = page.waitForResponse((item) =>
+      item.url().endsWith("/api/v1/analysis"),
+    );
+    await run.click();
+    await response;
+    await expect(visit).toHaveCount(0);
+    await openCheck.click();
+  }
+
+  await analyze();
+  await expect(
+    visit.getByText("Customer location types · Markets, Offices"),
+  ).toBeVisible();
+  await expect(count).toHaveValue("");
+  await visit.getByLabel("Visit time (IST)").fill("10:30");
+  await visit.getByLabel("Area checked for place counts").selectOption("full");
+  await count.fill("3");
+  await visit.getByRole("button", { name: "Save On-Site Check" }).click();
+  await expect(
+    saved.getByText("Similar business map tags · shop=bakery"),
+  ).toBeVisible();
+
+  const markets = page.getByRole("checkbox", { name: "Markets" });
+  await markets.uncheck();
+  await analyze();
+  await expect(
+    visit.getByText("Customer location types · Offices", { exact: true }),
+  ).toBeVisible();
+  await expect(count).toHaveValue("");
+  await page.getByRole("button", { name: "View report" }).click();
+  const reportCheck = page.getByRole("region", {
+    name: "On-Site Check · Grid cell A1",
+  });
+  await expect(reportCheck).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to analysis" }).click();
+
+  await markets.check();
+  await analyze();
+  await expect(count).toHaveValue("3");
+  await page.getByRole("button", { name: "View report" }).click();
+  await expect(
+    reportCheck.getByText("Customer location types · Markets, Offices"),
+  ).toBeVisible();
+  await expect(
+    reportCheck.getByText("Similar business map tags · shop=bakery"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to analysis" }).click();
+
+  const history = page.locator(".saved-visits");
+  await history.getByText("Saved On-Site Checks", { exact: true }).click();
+  await history.getByText(/Earlier bakery check/).click();
+  await expect(
+    history.getByRole("row", { name: /^Customer locations/ }),
+  ).toContainText("9");
 });
 
 test("keeps the map overview when highlighting a result and restores it after panning", async ({
@@ -1169,10 +1303,128 @@ test("keeps shortlist actions available for ranked and unranked areas", async ({
   ).toBe(true);
 });
 
+test("links the dated records counted for an On-Site Check and explains coverage gaps", async ({
+  page,
+}) => {
+  test.slow();
+  if ((page.viewportSize()?.width ?? 0) <= 450) {
+    await page.setViewportSize({ width: 320, height: 780 });
+  }
+  const campus = {
+    id: "way/123",
+    name: "Test College",
+    category: "campus",
+    coordinates: first.center,
+    source_url: "https://www.openstreetmap.org/way/123",
+  };
+  const cafe = {
+    id: "node/456",
+    name: null,
+    category: "cafe",
+    coordinates: first.center,
+    source_url: "https://www.openstreetmap.org/node/456",
+  };
+  await page.route("**/api/v1/analysis", (route) =>
+    route.fulfill({
+      json: {
+        ...fixture,
+        points: [campus, cafe],
+        areas: [
+          {
+            ...first,
+            factors: [
+              { ...first.factors[0], evidence_ids: [campus.id] },
+              {
+                ...first.factors[0],
+                key: "competition",
+                evidence_ids: [cafe.id],
+              },
+            ],
+          },
+          { ...second, factors: [] },
+          {
+            ...second,
+            id: "A3",
+            name: "Grid cell A3",
+            anchor_count: null,
+            competitor_count: null,
+            factors: [],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/discover", { waitUntil: "domcontentloaded" });
+  await selectTestLocation(page);
+  await page.getByLabel("Business category").selectOption("cafe");
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  const shortlist = page.getByRole("region", { name: "Areas to check" });
+  const open = shortlist.getByRole("button", { name: "On-Site Check" });
+  const visit = page.getByRole("region", {
+    name: "On-Site Check",
+    exact: true,
+  });
+  const records = visit.locator(".visit-map-records");
+  const summary = records.getByText("Map records to check on site", {
+    exact: true,
+  });
+
+  await open.click();
+  await expect(records.getByRole("link", { name: "Test College" })).toHaveCount(
+    0,
+  );
+  await summary.press("Enter");
+  await expect(records.locator("time")).toHaveAttribute(
+    "datetime",
+    fixture.source!.dataset_timestamp,
+  );
+  await expect(
+    records.getByRole("link", { name: "Test College" }),
+  ).toHaveAttribute("href", campus.source_url);
+  await expect(
+    records.getByRole("link", { name: /Unnamed.*node\/456/ }),
+  ).toHaveAttribute("href", cafe.source_url);
+  await expect(
+    records.getByRole("link", { name: /the area centre/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.openstreetmap.org/?mlat=19.236000&mlon=73.137000#map=16/19.236000/73.137000",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  await shortlist.getByRole("button", { name: "Show all map areas" }).click();
+  await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
+  await open.click();
+  await summary.click();
+  await expect(
+    records.getByText("None recorded in this map sample."),
+  ).toHaveCount(2);
+  await expect(
+    records.getByText("Map count unavailable for this area."),
+  ).toHaveCount(0);
+
+  await shortlist.getByRole("button", { name: /Grid cell A3/ }).click();
+  await open.click();
+  await summary.click();
+  await expect(
+    records.getByText("Map count unavailable for this area."),
+  ).toHaveCount(2);
+  await expect(
+    records.getByText("None recorded in this map sample."),
+  ).toHaveCount(0);
+});
+
 test("saves a dated On-Site Check for one area and includes it in that area’s report", async ({
   page,
 }) => {
   test.slow();
+  if ((page.viewportSize()?.width ?? 0) <= 450) {
+    await page.setViewportSize({ width: 320, height: 780 });
+  }
   let currentAnalysis = fixture;
   const originalDate = fixture.source!.dataset_timestamp;
   const renewedDate = "2026-12-02T03:50:00Z";
@@ -1232,10 +1484,32 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   await expect(
     saved.getByText(/In-person observation/).locator("time"),
   ).toHaveAttribute("datetime", date + "T10:30:00+05:30");
-  await expect(saved.getByText(/Similar businesses seen · 0/)).toBeVisible();
-  await expect(saved.getByText(/Saved map counts/)).toContainText(
-    "Customer locations 1 · Similar businesses 1",
-  );
+  const counts = saved.getByRole("table", { name: "Map and on-site counts" });
+  const figures = (table: typeof counts, name: string) =>
+    table.getByRole("row", { name: new RegExp("^" + name) }).getByRole("cell");
+  await expect(figures(counts, "Customer locations")).toHaveText([
+    "1",
+    "3",
+    "—",
+  ]);
+  await expect(saved.getByText("Count coverage · Unrecorded")).toBeVisible();
+  const coverage = visit.getByLabel("Area checked for place counts");
+  await coverage.selectOption("full");
+  await save.click();
+  await expect(saved.getByText("Original map ranking · Ranked")).toBeVisible();
+  await expect(
+    saved.getByText("Count coverage · Full 600 m area"),
+  ).toBeVisible();
+  await expect(figures(counts, "Customer locations")).toHaveText([
+    "1",
+    "3",
+    "+2",
+  ]);
+  await expect(figures(counts, "Similar businesses")).toHaveText([
+    "1",
+    "0",
+    "-1",
+  ]);
   await page.evaluate(
     ({ date, originalDate }) => {
       localStorage.setItem(
@@ -1272,9 +1546,16 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
     .filter({ hasText: "Earlier check fixture" });
   await legacy.locator("summary").click();
   await expect(
-    legacy.getByText(/Map dataset used for comparison/).locator("time"),
+    legacy.getByText(/Saved map dataset/).locator("time"),
   ).toHaveAttribute("datetime", originalDate);
-  await expect(legacy.getByText(/Saved map counts/)).toHaveCount(0);
+  await expect(
+    figures(legacy.getByRole("table"), "Customer locations"),
+  ).toHaveText(["—", "0", "—"]);
+  await expect(
+    legacy.getByText(
+      "A difference requires both counts and coverage of the full 600 m area.",
+    ),
+  ).toBeVisible();
   await historyToggle.click();
   currentAnalysis = {
     ...fixture,
@@ -1287,6 +1568,7 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
     "30000",
   );
   await expect(saved.getByText(/32 people in 15 minutes/)).toBeVisible();
+  await expect(coverage).toHaveValue("full");
   await expect(
     visit.getByText(/This saved check keeps its original map evidence/),
   ).toBeVisible();
@@ -1295,11 +1577,13 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
     "Saved on this browser",
   );
   await expect(
-    saved.getByText(/Map dataset used for comparison/).locator("time"),
+    saved.getByText(/Saved map dataset/).locator("time"),
   ).toHaveAttribute("datetime", originalDate);
-  await expect(saved.getByText(/Saved map counts/)).toContainText(
-    "Customer locations 1 · Similar businesses 1",
-  );
+  await expect(figures(counts, "Customer locations")).toHaveText([
+    "1",
+    "3",
+    "+2",
+  ]);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -1318,7 +1602,7 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
     reportVisit.getByText("One mapped café had closed."),
   ).toBeVisible();
   await expect(
-    reportVisit.getByText(/Map dataset used for comparison/).locator("time"),
+    reportVisit.getByText(/Saved map dataset/).locator("time"),
   ).toHaveAttribute("datetime", originalDate);
   await expect(
     page
@@ -1327,8 +1611,16 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
       .locator("time")
       .first(),
   ).toHaveAttribute("datetime", renewedDate);
+  const printedCounts = reportVisit.getByRole("table", {
+    name: "Map and on-site counts",
+  });
+  await expect(figures(printedCounts, "Similar businesses")).toHaveText([
+    "1",
+    "0",
+    "-1",
+  ]);
   await page.emulateMedia({ media: "print" });
-  await expect(reportVisit).toBeVisible();
+  await expect(printedCounts).toBeVisible();
   await page.emulateMedia({ media: "screen" });
   await page.getByRole("button", { name: "Back to analysis" }).click();
 
@@ -1337,18 +1629,27 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   await startNew.click();
   await expect(notes).toHaveValue("");
   await expect(visit.getByLabel("Visit time (IST)")).toHaveValue("");
+  await expect(coverage).toHaveValue("");
   await visit.getByRole("button", { name: "Cancel new check" }).click();
+  await expect(coverage).toHaveValue("full");
   await expect(notes).toHaveValue("One mapped café had closed.");
   await startNew.click();
   await visit.getByLabel("Visit time (IST)").fill("11:30");
   await notes.fill("Checked the area again after the map update.");
   await save.click();
   await expect(
-    saved.getByText(/Map dataset used for comparison/).locator("time"),
+    saved.getByText(/Saved map dataset/).locator("time"),
   ).toHaveAttribute("datetime", renewedDate);
-  await expect(saved.getByText(/Saved map counts/)).toContainText(
-    "Customer locations 4 · Similar businesses 2",
-  );
+  await expect(figures(counts, "Customer locations")).toHaveText([
+    "4",
+    "—",
+    "—",
+  ]);
+  await expect(figures(counts, "Similar businesses")).toHaveText([
+    "2",
+    "—",
+    "—",
+  ]);
 
   await shortlist.getByRole("button", { name: "Show all map areas" }).click();
   await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
@@ -1363,6 +1664,8 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   ).toContainText("Unranked");
   await page.getByRole("button", { name: "Back to analysis" }).click();
   await visit.getByLabel("Visit time (IST)").fill("11:00");
+  await coverage.selectOption("partial");
+  await visit.getByLabel("Similar businesses seen").fill("0");
   await visit
     .getByLabel("Map differences or visit notes")
     .fill("Two open shops were missing from the map.");
@@ -1376,6 +1679,15 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   });
   await expect(
     secondVisit.getByText("Two open shops were missing from the map."),
+  ).toBeVisible();
+  await expect(
+    figures(secondVisit.getByRole("table"), "Similar businesses"),
+  ).toHaveText(["0", "0", "—"]);
+  await expect(
+    secondVisit.getByText("Count coverage · Part of the 600 m area"),
+  ).toBeVisible();
+  await expect(
+    secondVisit.getByText("Original map ranking · Unranked"),
   ).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Selected area · Grid cell A2" }),
@@ -1402,6 +1714,12 @@ test("downloads saved checks with map dates, observed zeroes, and older records"
         rentSource: "direct",
         mapDataset: "2026-12-01T03:50:00Z",
         mapCounts: { anchors: 4, competitors: 0 },
+        mapRank: "Ranked",
+        countCoverage: "full",
+        mapCriteria: {
+          customerPlaces: "Markets, Offices",
+          competitorTags: "shop=bakery",
+        },
         notes: '=1+1, "review"\nपुणे',
       }),
     );
@@ -1414,6 +1732,19 @@ test("downloads saved checks with map dates, observed zeroes, and older records"
         figures: { competitors: 0 },
         mapDataset: "2026-11-30T03:50:00Z",
         notes: "Previous visit",
+      }),
+    );
+    localStorage.setItem(
+      "bizspot-on-site-v1:partial",
+      JSON.stringify({
+        label: "Partial test check",
+        date: "2026-12-01",
+        time: "09:45",
+        figures: { anchors: 0, competitors: 0 },
+        mapDataset: "2026-11-30T03:50:00Z",
+        mapCounts: { anchors: 3, competitors: 0 },
+        mapRank: "Unranked",
+        countCoverage: "partial",
       }),
     );
   });
@@ -1443,6 +1774,12 @@ test("downloads saved checks with map dates, observed zeroes, and older records"
     '"Monthly asking rent (INR)"',
     '"Rent quote source"',
     '"Visit notes"',
+    '"Original map ranking"',
+    '"On-site count coverage"',
+    '"Customer locations difference (observed minus mapped)"',
+    '"Similar businesses difference (observed minus mapped)"',
+    '"Customer location types counted"',
+    '"Similar business map tags"',
   ].join(",");
   const recent = [
     '"पुणे, ""Grid B2"""',
@@ -1457,6 +1794,32 @@ test("downloads saved checks with map dates, observed zeroes, and older records"
     "30000",
     '"Owner or agent"',
     '"Text: =1+1, ""review""\nपुणे"',
+    '"Ranked"',
+    '"Full 600 m area"',
+    "-4",
+    "2",
+    '"Markets, Offices"',
+    '"shop=bakery"',
+  ].join(",");
+  const partial = [
+    '"Partial test check"',
+    '"2026-12-01T09:45:00+05:30"',
+    '"2026-11-30T03:50:00Z"',
+    "3",
+    "0",
+    "0",
+    "0",
+    "",
+    "",
+    "",
+    "",
+    '""',
+    '"Unranked"',
+    '"Part of the 600 m area"',
+    "",
+    "",
+    "",
+    "",
   ].join(",");
   const legacy = [
     '"Text: @Earlier check"',
@@ -1471,9 +1834,15 @@ test("downloads saved checks with map dates, observed zeroes, and older records"
     "",
     "",
     '"Previous visit"',
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
   ].join(",");
   expect(contents).toBe(
-    "\uFEFF" + [header, recent, legacy].join("\r\n") + "\r\n",
+    "\uFEFF" + [header, recent, partial, legacy].join("\r\n") + "\r\n",
   );
   await expect(button).toBeFocused();
 });

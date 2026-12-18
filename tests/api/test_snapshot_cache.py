@@ -240,3 +240,66 @@ def test_named_search_reuses_overlapping_snapshot_until_exact_file_arrives(
         ).partial_coverage
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("nearby", [False, True])
+def test_snapshot_selection_rechecks_at_cutoff_and_uses_current_partial_window(
+    snapshot_provider, monkeypatch, nearby
+):
+    service = snapshot_provider
+    place = get_location(1259229)
+    lon, lat = place.center
+    offset = place.model_copy(update={"id": 2, "center": (lon + 0.035, lat)})
+    places = {candidate.id: candidate for candidate in (place, offset)}
+    monkeypatch.setattr(evidence, "get_location", places.get)
+    now = datetime.now(UTC)
+    old_date = now - timedelta(days=7) + timedelta(minutes=1)
+    current_date = now - timedelta(hours=1)
+    notes = [
+        evidence.Element(type="node", id=1, lat=lat, lon=lon + 0.022, tags={"amenity": "cafe"}),
+        evidence.Element(type="node", id=2, lat=lat, lon=lon + 0.022, tags={"amenity": "college"}),
+    ]
+    exact = service.snapshot_dir / f"{place.id}.json"
+    partial = service.snapshot_dir / f"{offset.id}.json"
+    write_snapshot(exact, place, old_date)
+    write_snapshot(partial, offset, current_date, elements=notes)
+    search = NearbySearch(latitude=lat, longitude=lon, radius_km=3)
+
+    class ControlledClock(datetime):
+        clock = old_date + timedelta(days=7) - timedelta(minutes=1)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.clock.astimezone(tz)
+
+    monkeypatch.setattr(evidence, "datetime", ControlledClock)
+
+    async def fetch():
+        return await (service.fetch_nearby(search) if nearby else service.fetch(place))
+
+    async def check():
+        full = await fetch()
+        assert full.source.dataset_timestamp == old_date
+        ControlledClock.clock += timedelta(minutes=2)
+        reused = await fetch()
+        result = score(
+            "cafe",
+            reused,
+            search=search if nearby else None,
+            location=None if nearby else place,
+            as_of=ControlledClock.clock,
+        )
+        assert reused.source.dataset_timestamp == current_date
+        assert result.partial_coverage
+        assert any(area.suitability is not None for area in result.areas)
+        uncovered = [
+            area
+            for area in result.areas
+            if not covers_bounds(
+                reused.source.geographic_bounds,
+                bounds_around(area.center, EVIDENCE_RADIUS_METRES),
+            )
+        ]
+        assert uncovered and all(area.suitability is None for area in uncovered)
+
+    asyncio.run(check())

@@ -4,6 +4,8 @@ import { Download } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { evidenceDate } from "@/lib/pilot";
 import {
+  COUNT_COVERAGE,
+  countDifference,
   parseVisit,
   readVisit,
   RENT_SOURCES,
@@ -19,27 +21,104 @@ import {
 } from "@/lib/on-site-check";
 
 const number = new Intl.NumberFormat("en-IN");
+const difference = new Intl.NumberFormat("en-IN", {
+  signDisplay: "exceptZero",
+});
 const rent = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   maximumFractionDigits: 0,
 });
 
+function VisitCriteria({
+  criteria,
+  className,
+}: {
+  criteria: VisitEvidence["mapCriteria"];
+  className?: string;
+}) {
+  if (!criteria) return null;
+  return (
+    <div className={className}>
+      <p>Customer location types · {criteria.customerPlaces}</p>
+      {criteria.competitorTags && (
+        <p>Similar business map tags · {criteria.competitorTags}</p>
+      )}
+    </div>
+  );
+}
+
 export function VisitSummary({ visit }: { visit: SiteVisit }) {
   const { anchors, competitors, people, minutes, rent: quote } = visit.figures;
-  const { mapCounts } = visit;
+  const counts = [
+    {
+      label: "Customer locations",
+      mapped: visit.mapCounts?.anchors,
+      seen: anchors,
+      delta: countDifference(visit, "anchors"),
+    },
+    {
+      label: "Similar businesses",
+      mapped: visit.mapCounts?.competitors,
+      seen: competitors,
+      delta: countDifference(visit, "competitors"),
+    },
+  ].filter(({ mapped, seen }) => mapped != null || seen !== undefined);
   return (
     <div className="visit-summary">
       <p>
         In-person observation ·{" "}
         <time dateTime={visitTimestamp(visit)}>{visitDate(visit)}</time>
       </p>
-      {anchors !== undefined && (
-        <p>Potential customer locations seen · {number.format(anchors)}</p>
+      {visit.mapDataset && (
+        <p>
+          Saved map dataset ·{" "}
+          <time dateTime={visit.mapDataset}>
+            {evidenceDate(visit.mapDataset)}
+          </time>
+        </p>
       )}
-      {competitors !== undefined && (
-        <p>Similar businesses seen · {number.format(competitors)}</p>
-      )}
+      {visit.mapRank && <p>Original map ranking · {visit.mapRank}</p>}
+      <VisitCriteria criteria={visit.mapCriteria} />
+      {counts.length > 0 ? (
+        <>
+          {(anchors !== undefined || competitors !== undefined) && (
+            <p>
+              Count coverage ·{" "}
+              {visit.countCoverage
+                ? COUNT_COVERAGE[visit.countCoverage]
+                : "Unrecorded"}
+            </p>
+          )}
+          <table className="visit-comparison">
+            <caption>Map and on-site counts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Count</th>
+                <th scope="col">Mapped</th>
+                <th scope="col">Seen</th>
+                <th scope="col">Seen − mapped</th>
+              </tr>
+            </thead>
+            <tbody>
+              {counts.map(({ label, mapped, seen, delta }) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td>{mapped == null ? "—" : number.format(mapped)}</td>
+                  <td>{seen === undefined ? "—" : number.format(seen)}</td>
+                  <td>{delta === null ? "—" : difference.format(delta)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {counts.some(({ delta }) => delta === null) && (
+            <p>
+              A difference requires both counts and coverage of the full 600 m
+              area.
+            </p>
+          )}
+        </>
+      ) : null}
       {people !== undefined && minutes !== undefined && (
         <p>
           Foot traffic observed · {number.format(people)} people in{" "}
@@ -53,27 +132,6 @@ export function VisitSummary({ visit }: { visit: SiteVisit }) {
         </p>
       )}
       {visit.notes && <p className="visit-notes">{visit.notes}</p>}
-      {visit.mapDataset && (
-        <p>
-          Map dataset used for comparison ·{" "}
-          <time dateTime={visit.mapDataset}>
-            {evidenceDate(visit.mapDataset)}
-          </time>
-        </p>
-      )}
-      {mapCounts &&
-        (mapCounts.anchors !== null || mapCounts.competitors !== null) && (
-          <p>
-            Saved map counts · Customer locations{" "}
-            {mapCounts.anchors === null
-              ? "Unknown"
-              : number.format(mapCounts.anchors)}{" "}
-            · Similar businesses{" "}
-            {mapCounts.competitors === null
-              ? "Unknown"
-              : number.format(mapCounts.competitors)}
-          </p>
-        )}
     </div>
   );
 }
@@ -179,6 +237,15 @@ export function OnSiteCheckForm({
           </p>
         ) : null}
         <div className="visit-inputs" key={startingNew ? "new" : "existing"}>
+          <VisitCriteria
+            className="filter-note"
+            criteria={(draft ?? mapEvidence).mapCriteria}
+          />
+          <p id="visit-count-area" className="filter-note">
+            Count places within 600 m of the selected map point. Choose full
+            coverage only if all your place counts cover that area. For a
+            partial check, note where you went.
+          </p>
           <div className="visit-fields">
             <label>
               Visit date (IST)
@@ -198,6 +265,21 @@ export function OnSiteCheckForm({
                 defaultValue={draft?.time}
                 required
               />
+            </label>
+            <label>
+              Area checked for place counts
+              <select
+                name="countCoverage"
+                aria-describedby="visit-count-area"
+                defaultValue={draft?.countCoverage ?? ""}
+              >
+                <option value="">Choose coverage</option>
+                {Object.entries(COUNT_COVERAGE).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </label>
             {VISIT_FIELDS.map(({ key, label, example, min, max }) => (
               <label key={key}>

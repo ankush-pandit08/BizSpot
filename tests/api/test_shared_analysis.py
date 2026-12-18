@@ -10,7 +10,8 @@ from bizspot import analysis_context, main
 from bizspot.analysis_context import SharedAnalysisContext
 from bizspot.locations import get_location
 from bizspot.models import EvidenceSource, NearbySearch
-from bizspot.scoring import RANKABLE_AGE, score
+from bizspot.provider import RANKABLE_AGE
+from bizspot.scoring import score
 
 
 def test_workers_reopen_named_and_nearby_analyses_from_the_same_file(tmp_path):

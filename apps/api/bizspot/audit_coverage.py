@@ -9,8 +9,8 @@ from pathlib import Path
 
 from .locations import catalog_areas, get_location
 from .models import Location
-from .provider import OverpassProvider
-from .scoring import PROFILES, RANKABLE_AGE, audit_categories
+from .provider import RANKABLE_AGE, OverpassProvider
+from .scoring import PROFILES, audit_categories
 
 
 def _category_totals(snapshots: list[dict]) -> dict:

@@ -16,7 +16,7 @@ For new code, use two-space indentation for TypeScript and four spaces for Pytho
 
 ## Location Coverage
 
-Treat all of India as the product scope, including small towns and rural areas. Keep coverage gaps visible and withhold scores when recent local evidence is insufficient.
+Treat all of India as the product scope, including small towns and rural areas. Accuracy is BizSpot’s main product priority. Keep coverage gaps visible and withhold scores when recent local evidence is insufficient. Use the seven-day ranking cutoff and preserve the source timestamp. Review `docs/SCORING.md` for evidence rules and field validation.
 
 ## Testing and Data
 

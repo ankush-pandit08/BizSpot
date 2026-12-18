@@ -13,7 +13,7 @@ from time import monotonic, time
 from uuid import uuid4
 
 from .models import Analysis, Location
-from .scoring import RANKABLE_AGE
+from .provider import RANKABLE_AGE
 
 REFERENCE_LIFETIME = 1800
 SHARED_CAPACITY = 128

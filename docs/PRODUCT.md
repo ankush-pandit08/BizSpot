@@ -4,6 +4,8 @@ BizSpot AI lets someone describe their own business and explore a selected locat
 
 ## Nationwide coverage and accuracy
 
+Accuracy is BizSpot’s main product differentiator. Prioritize dated, traceable recommendations, clear coverage gaps and independent On-Site Checks when choosing what to build next.
+
 The product goal is to help users evaluate locations across every Indian state and union territory, including villages and small towns. Track search and scoring coverage by district so gaps are visible. Grow coverage with dated, reusable data and keep the source date and confidence visible on each result.
 
 Check mapped places against independent records or dated field observations. Track missing, duplicate, and closed places. Keep scores unavailable where the evidence is sparse or stale. Label visitor-reported asking rents and foot traffic as dated observations. Use verified sources for any published rent, foot traffic, or property availability figures.
@@ -18,7 +20,7 @@ Area comparison and the Decision Lab use the current result. **Ask about this an
 
 ## On-Site Checks
 
-Open **On-Site Check** on a selected area after an analysis. Record the visit date and time in IST, any observed customer locations or similar businesses, a timed foot-traffic count, and a rent quote with its source. Use the notes to document closed, duplicate, or missing map records. BizSpot saves the latest submitted check per area and category in the current browser. Open **Saved On-Site Checks** to review saved visits without running another analysis. The selected area’s report can include its check as a visitor observation. The map score keeps using its existing evidence rules.
+Open **On-Site Check** on a selected area after an analysis. Record the visit date and time in IST, any observed customer locations or similar businesses, a timed foot-traffic count, and a rent quote with its source. Use the notes to document closed, duplicate, or missing map records. BizSpot saves the latest submitted check per area and set of business criteria in the current browser. A custom check follows the customer location types and similar-business tags used in its analysis. Earlier custom checks with unknown criteria remain in history. Open **Saved On-Site Checks** to review saved visits without running another analysis. Saved checks and the selected area’s report show mapped and observed counts, the original ranking status, and how much of the 600 m area the observer checked. Differences are shown when the visit covered the full area and both counts exist. Earlier checks keep their observations when coverage or ranking status is unavailable. On-Site Checks are independent of scoring.
 
 ## Custom businesses and map views
 

@@ -969,7 +969,8 @@ textarea::placeholder {
   padding: 4px 0 4px 16px;
 }
 .factors a,
-.data-disclosure a {
+.data-disclosure a,
+.visit-map-records a {
   color: var(--green);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1235,6 +1236,27 @@ textarea::placeholder {
 .site-check-heading p {
   color: var(--muted);
 }
+.visit-map-records {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.visit-map-records summary {
+  color: var(--green);
+  font-weight: 700;
+  cursor: pointer;
+}
+.visit-map-records > p,
+.visit-map-records > div {
+  margin-top: 8px;
+}
+.visit-map-records h3 {
+  font-weight: 700;
+}
+.visit-map-records ul {
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
 .visit-form,
 .visit-record,
 .visit-inputs {
@@ -1252,6 +1274,29 @@ textarea::placeholder {
 .visit-summary {
   color: var(--muted);
   font-size: 0.9rem;
+}
+.visit-comparison {
+  width: 100%;
+  max-width: 38rem;
+  margin-block: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+.visit-comparison caption {
+  padding-bottom: 4px;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+}
+.visit-comparison :is(th, td) {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+.visit-comparison th:first-child {
+  text-align: left;
 }
 .visit-fields {
   display: grid;

@@ -100,6 +100,14 @@ The command checks the live web routes, anonymous staff access, origin enforceme
 
 Use `--expect limited` to verify a place that should return dated evidence and zero ranked areas. In snapshot mode, the bundled Kalimpong café sample can be checked with `--location-id 1268403 --expect limited`. For a local rehearsal, set the exact local staff origin and pass `--local http://127.0.0.1:3000`.
 
+Run the snapshot suite after refreshing the bundled evidence. Start the API with `BIZSPOT_DATA_MODE=snapshot` and use the web origin that forwards to it. The suite checks ranked Pune café and bakery searches, a nearby Pune café search, and Kalimpong's dated empty café sample. It also verifies the cited answer and public listing search for each result.
+
+```powershell
+& ./.venv/Scripts/python.exe -m bizspot.pilot_preflight --local http://127.0.0.1:3000 --snapshot-suite
+```
+
+For an authorised HTTPS staging origin, use its web address and omit `--local`. The snapshot suite has fixed locations and expects each response to use saved map evidence. Use the single-location check for a live provider rehearsal.
+
 Before publishing partner inventory, sign in through the deployment and verify trusted forwarding, database backups and rate-limit monitoring. Obtain partner permission and confirm the actual units in the field.
 
 ### Check Discover with a screen reader
@@ -191,9 +199,11 @@ After an analysis, optionally select an area and choose **View report**. The pre
 
 ## On-Site Checks
 
-Run an analysis, select an area, and choose **On-Site Check**. Record an in-person visit in IST, including observed places, a timed foot-traffic count, an asking-rent quote and its source, or notes on missing, closed, or duplicate places. The latest saved check stays in the current browser for that area and category. After the first save, open **Saved On-Site Checks** to review prior observations without running a new analysis. Edits keep the map date and mapped counts saved with the original check. Choose **Start a new check** to record a later visit against the current analysis. Select the same area and choose **View report** to print or save the check alongside the current map evidence.
+Run an analysis, select an area, and choose **On-Site Check**. Open **Map records to check on site** for the area's centre, current dataset date and the individual records behind its counts. Record an in-person visit in IST, including observed places, a timed foot-traffic count, an asking-rent quote and its source, or notes on missing, closed, or duplicate places. The latest saved check stays in the current browser for that area and business criteria. If you change which customer locations or similar businesses a custom analysis counts, that combination has its own check. Earlier custom checks without these criteria stay in **Saved On-Site Checks** and the CSV. After the first save, open **Saved On-Site Checks** to review prior observations without running a new analysis. For place counts, record whether you checked the full 600 m area or only part of it. Edits keep the map date, mapped counts, and ranked or unranked status saved with the original check. Choose **Start a new check** to record a later visit against the current analysis. Select the same area and choose **View report** to print or save the check alongside the current map evidence.
 
-Open **Saved On-Site Checks** and choose **Download checks (CSV)** to review visits in a spreadsheet. The download includes visit times in IST, original map dates and counts, observations, and any notes saved in the browser. Missing values appear as blanks and recorded zeros are kept.
+The **Map and on-site counts** table shows the saved map count beside what you saw, with the difference calculated as seen minus mapped. A dash marks an unavailable count or comparison. The same table appears in the printable report.
+
+Open **Saved On-Site Checks** and choose **Download checks (CSV)** to review visits in a spreadsheet. The download includes visit times in IST, original map dates, counts and ranking status, customer location types, custom-business map tags, observations, and notes. The report and CSV show count differences only when the visit covers the full 600 m area and both counts are available. Missing export values appear as blanks, and recorded zeros are kept.
 
 ## Check the build
 

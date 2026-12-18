@@ -30,6 +30,7 @@ SOURCE_URLS = {
 CACHE_TTL = timedelta(hours=6)
 LIVE_REQUEST_TIMEOUT = 23
 FALLBACK_RESERVED_TIME = 11
+RANKABLE_AGE = timedelta(days=7)
 MAX_DATA_AGE = timedelta(days=30)
 SOURCE_CLOCK_SKEW = timedelta(minutes=5)
 FAILURE_COOLDOWN = timedelta(minutes=3)
@@ -137,6 +138,10 @@ class Snapshot(BaseModel):
 class Dataset:
     points: list[Poi]
     source: EvidenceSource
+
+    @property
+    def rankable_until(self) -> datetime:
+        return self.source.dataset_timestamp + RANKABLE_AGE
 
 
 def public_source_url(url: str | None) -> str | None:
@@ -342,7 +347,7 @@ class OverpassProvider:
             if cached.snapshots_current():
                 self.cache.move_to_end(key)
                 return self._mark_cached(cached.dataset)
-            dataset, files = self._fallback(place, bounds, None, profile)
+            dataset, files = self._fallback(place, bounds, cached, profile)
             self._remember(key, CachedEvidence(dataset, cached.recheck_at, files))
             return dataset
         if self.snapshot_only:
@@ -376,6 +381,7 @@ class OverpassProvider:
                     (self.endpoint, deadline - FALLBACK_RESERVED_TIME),
                     (self.fallback_endpoint, deadline),
                 ]
+            stale_live: list[Dataset] = []
             for endpoint, attempt_deadline in attempts:
                 try:
                     async with asyncio.timeout_at(attempt_deadline):
@@ -391,9 +397,17 @@ class OverpassProvider:
                         type(error).__name__,
                     )
                     continue
+                if datetime.now(UTC) > dataset.rankable_until:
+                    stale_live.append(dataset)
+                    continue
                 self._remember(key, CachedEvidence(dataset, datetime.now(UTC) + CACHE_TTL))
                 return dataset
-            dataset, files = self._fallback(place, bounds, cached, profile)
+            fallback, files = self._fallback(place, bounds, cached, profile)
+            dataset = max(
+                (candidate for candidate in (fallback, *stale_live) if candidate is not None),
+                key=lambda candidate: candidate.source.dataset_timestamp,
+                default=None,
+            )
             self._remember(
                 key, CachedEvidence(dataset, datetime.now(UTC) + FAILURE_COOLDOWN, files)
             )
@@ -402,6 +416,14 @@ class OverpassProvider:
             self.inflight.pop(key, None)
 
     def _remember(self, key: EvidenceKey, evidence: CachedEvidence) -> None:
+        dataset = evidence.dataset
+        if dataset is not None:
+            expiry = dataset.source.dataset_timestamp + MAX_DATA_AGE
+            if datetime.now(UTC) <= dataset.rankable_until:
+                expiry = dataset.rankable_until
+            evidence = CachedEvidence(
+                dataset, min(evidence.recheck_at, expiry), evidence.snapshot_files
+            )
         self.cache[key] = evidence
         self.cache.move_to_end(key)
         if len(self.cache) > 16:
@@ -420,24 +442,38 @@ class OverpassProvider:
         cached: CachedEvidence | None,
         profile: BusinessProfile | None = None,
     ) -> tuple[Dataset | None, SnapshotFiles | None]:
+        now = datetime.now(UTC)
+        cached_live = None
         if (
             cached
             and (dataset := cached.dataset)
-            and datetime.now(UTC) - dataset.source.dataset_timestamp <= MAX_DATA_AGE
-            and cached.snapshots_current()
+            and now - dataset.source.dataset_timestamp <= MAX_DATA_AGE
         ):
-            return self._mark_cached(dataset), cached.snapshot_files
-        if place is None:
-            return self._overlapping_snapshot(bounds, profile)
-        paths = self._snapshot_paths(place, custom=profile is not None)
-        files = {path: _file_stamp(path) for path in paths}
-        dataset = self.read_snapshot(place, profile)
-        if dataset is not None:
-            return dataset, files
-        dataset, overlapping_files = self._overlapping_snapshot(
-            bounds, profile, exclude_id=place.id
+            if now <= dataset.rankable_until and cached.snapshots_current():
+                return self._mark_cached(dataset), cached.snapshot_files
+            if dataset.source.state in {"live", "cached"}:
+                cached_live = self._mark_cached(dataset)
+
+        files: SnapshotFiles = {}
+        exact = None
+        if place is not None:
+            paths = self._snapshot_paths(place, custom=profile is not None)
+            files = {path: _file_stamp(path) for path in paths}
+            exact = self.read_snapshot(place, profile)
+            if exact is not None and now <= exact.rankable_until:
+                return exact, files
+        overlapping, overlapping_files = self._overlapping_snapshot(
+            bounds, profile, exclude_id=place.id if place else None
         )
-        return dataset, files | overlapping_files
+        if overlapping is not None and now <= overlapping.rankable_until:
+            return overlapping, files | overlapping_files
+        snapshot = exact or overlapping
+        if cached_live is not None and (
+            snapshot is None
+            or cached_live.source.dataset_timestamp > snapshot.source.dataset_timestamp
+        ):
+            return cached_live, files | overlapping_files
+        return snapshot, files | overlapping_files
 
     def snapshot_location_ids(self, *, custom: bool = False) -> list[int]:
         directory = self.custom_snapshot_dir if custom else self.snapshot_dir
@@ -489,10 +525,13 @@ class OverpassProvider:
         if not candidates:
             return None, files
 
-        def priority(candidate: tuple[Bounds, Dataset]) -> tuple[bool, float, datetime]:
+        now = datetime.now(UTC)
+
+        def priority(candidate: tuple[Bounds, Dataset]) -> tuple[bool, bool, float, datetime]:
             coverage, dataset = candidate
             low_lat, low_lon, high_lat, high_lon = coverage
             return (
+                now <= dataset.rankable_until,
                 coverage == bounds,
                 (high_lat - low_lat) * (high_lon - low_lon),
                 dataset.source.dataset_timestamp,

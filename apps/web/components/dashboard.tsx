@@ -70,6 +70,7 @@ import {
   savedVisitsSnapshot,
   serverVisitsSnapshot,
   subscribeToVisits,
+  visitMapCriteria,
   type SiteVisit,
 } from "@/lib/on-site-check";
 
@@ -107,6 +108,104 @@ function analysisResultMessage(
     default:
       return "";
   }
+}
+
+function EvidenceRecordLinks({ records }: { records: Point[] }) {
+  if (records.length === 0) return null;
+  return (
+    <ul>
+      {records.map((point) => (
+        <li key={point.id}>
+          <a href={point.source_url} target="_blank" rel="noreferrer">
+            {point.name ??
+              "Unnamed · " +
+                (poiLabel[point.category] || point.category) +
+                " · " +
+                point.id}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SiteCheckMapRecords({
+  area,
+  points,
+  source,
+}: {
+  area: Area;
+  points: Map<string, Point>;
+  source: Analysis["source"];
+}) {
+  const [longitude, latitude] = area.center.map((value) => value.toFixed(6));
+  const centreLink =
+    "https://www.openstreetmap.org/?mlat=" +
+    latitude +
+    "&mlon=" +
+    longitude +
+    "#map=16/" +
+    latitude +
+    "/" +
+    longitude;
+  const groups = [
+    {
+      key: "demand",
+      label: "Potential customer locations",
+      count: area.anchor_count,
+    },
+    {
+      key: "competition",
+      label: "Similar businesses",
+      count: area.competitor_count,
+    },
+  ];
+
+  return (
+    <details className="panel visit-map-records">
+      <summary>Map records to check on site</summary>
+      <p>
+        Check within 600 m of{" "}
+        <a href={centreLink} target="_blank" rel="noreferrer">
+          the area centre ({latitude}, {longitude})
+        </a>
+        .
+      </p>
+      {source && (
+        <p>
+          Current analysis ·{" "}
+          <time dateTime={source.dataset_timestamp}>
+            {evidenceDate(source.dataset_timestamp)}
+          </time>{" "}
+          · <a href={source.url}>{source.name}</a>
+        </p>
+      )}
+      {groups.map(({ key, label, count }) => {
+        const ids =
+          area.factors.find((factor) => factor.key === key)?.evidence_ids ?? [];
+        const records = ids.flatMap((id) => points.get(id) ?? []);
+        return (
+          <div key={key}>
+            <h3>{label}</h3>
+            {count == null ? (
+              <p>Map count unavailable for this area.</p>
+            ) : count === 0 ? (
+              <p>None recorded in this map sample.</p>
+            ) : (
+              <>
+                <p>
+                  {count} mapped
+                  {records.length < count &&
+                    " · Some record links are unavailable."}
+                </p>
+                <EvidenceRecordLinks records={records} />
+              </>
+            )}
+          </div>
+        );
+      })}
+    </details>
+  );
 }
 
 function Evidence({
@@ -206,26 +305,11 @@ function Evidence({
               <p>
                 {factor.explanation} Weight {Math.round(factor.weight * 100)}%.
               </p>
-              {factor.evidence_ids.length > 0 && (
-                <ul>
-                  {factor.evidence_ids.map((id) => {
-                    const point = points.get(id);
-                    return point ? (
-                      <li key={id}>
-                        <a
-                          href={point.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {point.name ??
-                            "Unnamed · " +
-                              (poiLabel[point.category] || point.category)}
-                        </a>
-                      </li>
-                    ) : null;
-                  })}
-                </ul>
-              )}
+              <EvidenceRecordLinks
+                records={factor.evidence_ids.flatMap(
+                  (id) => points.get(id) ?? [],
+                )}
+              />
             </details>
           ))}
         </div>
@@ -1159,10 +1243,18 @@ export function Dashboard() {
               Back to shortlist
             </a>
           </header>
+          <SiteCheckMapRecords
+            key={"map-records:" + visitKey}
+            area={checkArea}
+            points={pointIndex}
+            source={result.source}
+          />
           <OnSiteCheckForm
             key={visitKey}
             storageKey={visitKey}
             mapEvidence={{
+              mapCriteria: visitMapCriteria(result),
+              mapRank: checkArea.suitability === null ? "Unranked" : "Ranked",
               mapDataset: result.source?.dataset_timestamp ?? null,
               mapCounts: result.source
                 ? {

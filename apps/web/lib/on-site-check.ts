@@ -1,4 +1,11 @@
-import { evidenceDate, type Analysis, type Area } from "./pilot";
+import {
+  CUSTOMER_PLACES,
+  PRESET_CUSTOMER_PLACES,
+  evidenceDate,
+  type Analysis,
+  type Area,
+  type BusinessProfile,
+} from "./pilot";
 
 export const VISIT_FIELDS = [
   {
@@ -45,18 +52,34 @@ export const RENT_SOURCES = {
   other: "Other local source",
 } as const;
 
+export const COUNT_COVERAGE = {
+  full: "Full 600 m area",
+  partial: "Part of the 600 m area",
+} as const;
+
+type CountCoverage = keyof typeof COUNT_COVERAGE;
+type CountKind = "anchors" | "competitors";
+
 type VisitNumbers = Partial<
   Record<(typeof VISIT_FIELDS)[number]["key"], number>
 >;
 type RentSource = keyof typeof RENT_SOURCES;
+type MapCriteria = {
+  customerPlaces: string;
+  competitorTags: string | null;
+};
+
 export type VisitEvidence = {
   mapDataset: string | null;
-  mapCounts: { anchors: number | null; competitors: number | null } | null;
+  mapCounts: Record<CountKind, number | null> | null;
+  mapRank: "Ranked" | "Unranked" | null;
+  mapCriteria: MapCriteria | null;
 };
 
 export type SiteVisit = VisitEvidence & {
   date: string;
   time: string;
+  countCoverage: CountCoverage | null;
   figures: VisitNumbers;
   rentSource: RentSource | null;
   notes: string;
@@ -77,26 +100,51 @@ export function todayInIndia() {
   return dateInIndia.format(new Date());
 }
 
+function competitorTags(profile: BusinessProfile) {
+  return [
+    ...new Set(
+      profile.competitor_tags.map(({ key, value }) => key + "=" + value),
+    ),
+  ].sort();
+}
+
 export function checkKey(analysis: Analysis, area: Area) {
+  const location = analysis.location.id ?? "nearby";
+  const profile = analysis.business_profile;
+  if (profile) {
+    return (
+      storagePrefix +
+      "custom:" +
+      JSON.stringify([
+        location,
+        area.id,
+        area.center,
+        profile.name,
+        competitorTags(profile),
+        [...new Set(profile.customer_places)].sort(),
+      ])
+    );
+  }
+
   return (
     storagePrefix +
-    [
-      analysis.location.id ?? "nearby",
-      analysis.category,
-      ...(analysis.business_profile
-        ? [
-            analysis.business_profile.name,
-            JSON.stringify(
-              analysis.business_profile.competitor_tags
-                .map(({ key, value }) => key + "=" + value)
-                .sort(),
-            ),
-          ]
-        : []),
-      area.id,
-      ...area.center,
-    ].join(":")
+    [location, analysis.category, area.id, ...area.center].join(":")
   );
+}
+
+export function visitMapCriteria(analysis: Analysis): MapCriteria | null {
+  const profile = analysis.business_profile;
+  const places = profile
+    ? [...new Set(profile.customer_places)].sort()
+    : analysis.category === "custom"
+      ? []
+      : PRESET_CUSTOMER_PLACES[analysis.category];
+  if (places.length === 0) return null;
+
+  return {
+    customerPlaces: places.map((place) => CUSTOMER_PLACES[place]).join(", "),
+    competitorTags: profile ? competitorTags(profile).join(", ") : null,
+  };
 }
 
 export function visitTimestamp({ date, time }: SiteVisit) {
@@ -169,17 +217,33 @@ export function parseVisit(
     return { error: "Add at least one observation before saving." };
   }
 
+  const coverage = field("countCoverage");
+  const countCoverage =
+    coverage === "full" || coverage === "partial" ? coverage : null;
+
   return {
     visit: {
+      mapDataset: evidence.mapDataset,
+      mapCounts: evidence.mapCounts,
+      mapRank: evidence.mapRank,
+      mapCriteria: evidence.mapCriteria,
       date: dateString,
       time,
+      countCoverage,
       figures,
       rentSource: figures.rent === undefined ? null : rentSource,
       notes,
-      mapDataset: evidence.mapDataset,
-      mapCounts: evidence.mapCounts,
     },
   };
+}
+
+export function countDifference(visit: SiteVisit, kind: CountKind) {
+  const mapped = visit.mapCounts?.[kind];
+  const seen = visit.figures[kind];
+  if (visit.countCoverage !== "full" || mapped == null || seen === undefined) {
+    return null;
+  }
+  return seen - mapped;
 }
 
 function validMapCount(value: unknown): value is number | null {
@@ -205,6 +269,7 @@ function readSavedVisit(key: string): SavedSiteVisit | null {
       ...data.figures,
       date: data.date,
       time: data.time,
+      countCoverage: data.countCoverage,
       rentSource: data.rentSource,
       notes: data.notes,
     };
@@ -221,9 +286,24 @@ function readSavedVisit(key: string): SavedSiteVisit | null {
       validMapCount(counts.competitors)
         ? { anchors: counts.anchors, competitors: counts.competitors }
         : null;
+    const criteria = data.mapCriteria;
     const result = parseVisit((name) => fields[name], {
+      mapCriteria:
+        typeof criteria?.customerPlaces === "string" && criteria.customerPlaces
+          ? {
+              customerPlaces: criteria.customerPlaces,
+              competitorTags:
+                typeof criteria.competitorTags === "string"
+                  ? criteria.competitorTags
+                  : null,
+            }
+          : null,
       mapDataset: dataset,
       mapCounts,
+      mapRank:
+        data.mapRank === "Ranked" || data.mapRank === "Unranked"
+          ? data.mapRank
+          : null,
     });
     if ("error" in result) return null;
     return {
@@ -256,6 +336,12 @@ const csvHeaders = [
   "Monthly asking rent (INR)",
   "Rent quote source",
   "Visit notes",
+  "Original map ranking",
+  "On-site count coverage",
+  "Customer locations difference (observed minus mapped)",
+  "Similar businesses difference (observed minus mapped)",
+  "Customer location types counted",
+  "Similar business map tags",
 ];
 
 function csvCell(value: string | number | null | undefined) {
@@ -282,6 +368,12 @@ export function visitsCsv(records: SavedSiteVisit[]) {
     visit.figures.rent,
     visit.rentSource ? RENT_SOURCES[visit.rentSource] : null,
     visit.notes,
+    visit.mapRank,
+    visit.countCoverage ? COUNT_COVERAGE[visit.countCoverage] : null,
+    countDifference(visit, "anchors"),
+    countDifference(visit, "competitors"),
+    visit.mapCriteria?.customerPlaces,
+    visit.mapCriteria?.competitorTags,
   ]);
   return (
     "\uFEFF" +

@@ -1,5 +1,66 @@
 # BizSpot AI progress
 
+## Link map records for field visits on 16 December
+
+The On-Site Check panel now has a checklist for the current analysis with the area centre, dataset timestamp and source. It shows the exact map records counted as potential customer locations and similar businesses. A mapped zero and an unavailable count have distinct messages. The existing dated Pune field pair now links the individual records in its bundled map baseline.
+
+Six desktop and mobile Playwright checks passed on the production build. They covered keyboard access, the 320 px layout, named and unnamed record links, a mapped zero, unavailable counts, and the existing save and report flow. The build, TypeScript, ESLint and Prettier passed. The refreshed dashboard is on its existing local address. The Pune field visits are pending, so the observed agreement with the map is still unmeasured.
+
+## Preserve original field count criteria on 16 December
+
+A custom business now has separate On-Site Checks for different customer location types or comparable-business tags at the same area. Changing the order of the selected types or tags keeps the same check. The form, saved check and report show the types used for the counts. The CSV includes the original types and custom tags so reviewers can group like-for-like observations. Older custom records with unrecorded customer criteria remain in Saved On-Site Checks and CSV exports.
+
+Eight desktop and mobile Playwright checks passed against the production build. They covered custom profile changes and restored selections, preservation of older records, preset checks, the report, and CSV. The build, TypeScript, ESLint and Prettier passed. The refreshed local dashboard remains on port 3101 and the proxy returned Pune from the location API. The controlled browser observations do not supply field measurements.
+
+The ranked and unranked Pune café field visits are still pending. No field agreement result has been measured. The next step is to collect those visits and compare counts and individual records using the saved source and criteria.
+
+## Make On-Site Checks comparable on 15 December
+
+On-Site Checks now record whether reported place counts cover all or part of the 600 metres around the selected point and save the area’s original ranked or unranked status. The saved check, printable report and CSV retain both raw counts. They calculate observed minus mapped only when both counts exist and the visit covered the full area. Older records keep their saved observations and show unrecorded coverage where applicable.
+
+Six Playwright checks passed against the production build across desktop and mobile, including the 320 px layout. They exercised full, partial and unrecorded coverage, saved records, printing and CSV export using controlled observations. One desktop shortlist check timed out on the development server and passed in the production rerun. ESLint, Prettier, TypeScript and the production build passed. The local dashboard proxy returned Pune from the real location API.
+
+The field guide includes two adjacent Pune café areas from the 14 December snapshot. B2 near Rangehills Corner ranked with four mapped customer locations and two similar businesses. B3 near Krushi Mahavidyalay was unranked with two mapped customer locations and zero similar businesses. These are the map baselines for the first field comparison. The next step is a dated visit to each area. Real-world agreement with the map remains unmeasured, and HTTPS staging verification remains open.
+
+## Prefer current map evidence on 15 December
+
+A live dataset older than seven days now triggers a check of the configured backup within the existing request budget. When neither live source is current, BizSpot checks cached evidence and local snapshots. A recent overlapping snapshot can replace an older exact snapshot, and only cells with a fully covered 600-metre neighbourhood can score. Cached evidence rechecks at the seven-day cutoff. A valid recent empty response keeps its original date and stops the live lookup. Older usable data retains its source and date and receives zero scores.
+
+All 126 API tests passed, including five new regressions for older primary data, backup attribution, newly installed snapshots, and cutoff behaviour for named and device-radius searches. Ruff lint and format checks passed. Playwright exercised Discover and its report on desktop and mobile against an isolated API with controlled provider responses. The recent Pune café sample kept its 14 December dataset date and showed 36 ranked areas. The stale-only Kalimpong scenario preserved its test dataset date and showed zero ranked areas with an explanation. The checks simulated basemap tiles and did not contact the public providers.
+
+Accuracy is BizSpot’s product priority. The next milestone is to collect dated On-Site Checks for ranked and unranked cells and compare the saved map counts with observed businesses and customer locations. These visits require local observers. HTTPS staging verification remains open, and the bundled evidence reaches its ranking cutoff on 21 December at 02:50:59 IST.
+
+## Compare On-Site Checks with map counts on 14 December
+
+Saved checks and printable reports now put mapped and observed customer locations and similar businesses side by side. The difference is calculated from the count saved with the original map date. Recorded zeros are shown as zeroes, and a dash marks missing counts or a difference that cannot be calculated.
+
+Six desktop and mobile Playwright checks passed against the production build. They covered recorded zeroes, earlier checks without saved map counts, a newer map dataset, CSV export and printing. Playwright also checked the comparison layout at 1,280 px and 320 px using example observations. ESLint, Prettier, TypeScript and the production build passed. Field visits and HTTPS staging verification remain open.
+
+## Snapshot release preflight on 14 December
+
+Added `--snapshot-suite` to the pilot preflight. It checks ranked Pune café and bakery searches, a nearby Pune café search within 3 km, and Kalimpong's dated empty café sample through the web origin. Each case verifies snapshot evidence, the analysis reference, the cited answer and public listing search. Nearby results must preserve the requested centre and radius, and the empty result must report zero observations and zero scores.
+
+All four scenarios passed through a local Next.js proxy and snapshot-mode API using the renewed Geofabrik bundle. The existing Kalimpong single-location preflight also passed. All 121 API tests and Ruff checks passed. HTTPS staging verification and field checks remain open.
+
+## India map evidence renewal on 14 December
+
+Renewed 138 preset and 139 custom-business windows from six checksum-verified Geofabrik extracts. The files record map data through 14 December 2026 at 02:50:59 IST. The seven-day ranking cutoff is 21 December 2026 at 02:50:59 IST. [Geofabrik India extracts](https://download.geofabrik.de/asia/india/index.html)
+
+| Extract | Preset windows | Custom windows | Ranked preset cells before / after |
+| --- | ---: | ---: | ---: |
+| Central | 36 | 36 | 249 / 250 |
+| Eastern | 30 | 30 | 167 / 167 |
+| North-Eastern | 36 | 36 | 114 / 114 |
+| Northern | 13 | 13 | 250 / 250 |
+| Southern | 15 | 15 | 615 / 615 |
+| Western | 8 | 9 | 216 / 216 |
+
+The audit found 1,612 ranked preset cells across 67 district or division groups, compared with 1,611 ranked cells before renewal. Every place and preset category that previously had ranked areas still has them. The 15 verified empty preset windows still show a dataset date and zero ranked areas. The bundle keeps the Kalyan pilot path and Ralegan Siddhi's custom-only window.
+
+All 115 API tests and Ruff checks passed. The same running snapshot-mode API picked up the newer dataset date. All 414 preset HTTP analyses matched the audit, and all 139 custom bakery analyses used the renewed source. The Bhopal grocery search rose from three to four ranked areas, and the Pune bakery sample rose from 27 to 28. Nearby Pune ranked 29 café areas. Playwright checked all four map appearances for ranked Pune on desktop and dated unranked Kalimpong at 320 px with simulated basemap tiles.
+
+Continue source renewal before the next cutoff. Field validation and HTTPS staging verification remain open.
+
 ## Dresel Asia backup configured on 11 December
 
 The local pilot uses Dresel Asia Overpass as its free backup. The operator permits low-volume commercial use without a key. BizSpot keeps the backup endpoint and original OpenStreetMap dataset date in the result. The repository includes the pilot URL in the configuration example and documents the provider’s terms and query logging. [Dresel Asia](https://ovp.dresel.systems/en/) · [Provider FAQ](https://ovp.dresel.systems/en/faq.html)

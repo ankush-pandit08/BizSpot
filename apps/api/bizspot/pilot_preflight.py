@@ -10,12 +10,12 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .provider import SOURCE_CLOCK_SKEW
-from .scoring import RANKABLE_AGE
+from .provider import RANKABLE_AGE, SOURCE_CLOCK_SKEW
 
 API = "/api/v1"
 SESSION = API + "/staff/session"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+PUNE_ID = 1259229
 
 
 class PreflightError(RuntimeError):
@@ -113,25 +113,59 @@ class JourneySample:
 def check_analysis_journey(
     client: httpx.Client, location_id: int, category: str, expected_status: str = "complete"
 ) -> JourneySample:
-    started = perf_counter()
-    response = request(
-        client, "POST", API + "/analysis", json={"location_id": location_id, "category": category}
+    return _check_journey(
+        client, {"location_id": location_id, "category": category}, expected_status
     )
-    analysis_ms = (perf_counter() - started) * 1000
-    analysis = json_body(response, dict)
+
+
+def _check_analysis_target(analysis: dict, payload: dict) -> None:
     location = analysis.get("location")
-    if (
-        not isinstance(location, dict)
-        or location.get("id") != location_id
-        or analysis.get("category") != category
+    if not isinstance(location, dict) or analysis.get("category") != payload.get(
+        "category", "custom"
     ):
         raise PreflightError("The benchmark analysis returned a different location or category.")
+    if (nearby := payload.get("nearby")) is not None:
+        if (
+            "id" not in location
+            or location["id"] is not None
+            or location.get("center") != [nearby["longitude"], nearby["latitude"]]
+            or analysis.get("nearby_radius_km") != nearby["radius_km"]
+        ):
+            raise PreflightError("The nearby analysis must match the requested centre and radius.")
+    elif location.get("id") != payload["location_id"]:
+        raise PreflightError("The benchmark analysis returned a different location or category.")
+    if (
+        "business_profile" in payload
+        and analysis.get("business_profile") != payload["business_profile"]
+    ):
+        raise PreflightError("The custom analysis must return the requested business criteria.")
+
+
+def _check_journey(
+    client: httpx.Client,
+    payload: dict,
+    expected_status: str,
+    *,
+    snapshot: bool = False,
+    empty_sample: bool = False,
+) -> JourneySample:
+    started = perf_counter()
+    response = request(client, "POST", API + "/analysis", json=payload)
+    analysis_ms = (perf_counter() - started) * 1000
+    analysis = json_body(response, dict)
+    _check_analysis_target(analysis, payload)
     source = analysis.get("source")
     if not isinstance(source, dict) or not isinstance(source.get("dataset_timestamp"), str):
         raise PreflightError("The benchmark analysis needs dated evidence.")
     source_state = source.get("state")
     if source_state not in ("live", "cached", "snapshot"):
         raise PreflightError("The benchmark analysis needs a recognized evidence source state.")
+    if snapshot and source_state != "snapshot":
+        raise PreflightError("The snapshot suite requires bundled or configured snapshot evidence.")
+    if empty_sample and (
+        analysis.get("ranking_limit") != "empty_sample" or source.get("sample_size") != 0
+    ):
+        raise PreflightError("The empty benchmark needs a dated empty sample and zero map records.")
     raw_timestamp = source["dataset_timestamp"]
     try:
         timestamp = datetime.fromisoformat(raw_timestamp)
@@ -158,6 +192,12 @@ def check_analysis_journey(
         for area in areas
     ):
         raise PreflightError("Map scores must be whole numbers from 0 to 100 or null.")
+    if (nearby := payload.get("nearby")) is not None and any(
+        type(area.get("distance_m")) is not int
+        or not 0 <= area["distance_m"] <= nearby["radius_km"] * 1000
+        for area in areas
+    ):
+        raise PreflightError("The nearby grid needs valid distances within the requested radius.")
     ranked = any(area["suitability"] is not None for area in areas)
     if analysis.get("status") != expected_status or ranked != (expected_status == "complete"):
         raise PreflightError(
@@ -204,12 +244,57 @@ def check_analysis_journey(
     )
 
 
+def _check_snapshot_suite(client: httpx.Client) -> tuple[str, ...]:
+    cases = (
+        ("Pune cafe", {"location_id": PUNE_ID, "category": "cafe"}, "complete"),
+        (
+            "Pune bakery",
+            {
+                "location_id": PUNE_ID,
+                "business_profile": {
+                    "name": "Bakery",
+                    "competitor_tags": [{"key": "shop", "value": "bakery"}],
+                    "customer_places": ["campus", "school", "office"],
+                },
+            },
+            "complete",
+        ),
+        (
+            "Nearby Pune cafe",
+            {
+                "category": "cafe",
+                "nearby": {"latitude": 18.5204, "longitude": 73.8567, "radius_km": 3},
+            },
+            "complete",
+        ),
+        ("Kalimpong cafe", {"location_id": 1268403, "category": "cafe"}, "limited"),
+    )
+    checks = []
+    for label, payload, expected_status in cases:
+        empty = expected_status == "limited"
+        try:
+            sample = _check_journey(
+                client,
+                payload,
+                expected_status,
+                snapshot=True,
+                empty_sample=empty,
+            )
+        except PreflightError as error:
+            raise PreflightError(f"{label} snapshot failed. {error}") from error
+        evidence = "an empty sample" if empty else "a ranked snapshot"
+        checks.append(f"{label} passed with {evidence} dated {sample.dataset_timestamp}.")
+    return tuple(checks)
+
+
 def check_deployment(
     client: httpx.Client,
     origin: str,
     location_id: int,
     category: str,
     expected_status: str = "complete",
+    *,
+    snapshot_suite: bool = False,
 ) -> tuple[str, ...]:
     for path in ("/discover", "/staff"):
         response = request(client, "GET", path)
@@ -225,33 +310,50 @@ def check_deployment(
     sign_out = request(client, "DELETE", SESSION, headers={"Origin": origin})
     check_cookie(sign_out, secure=origin.startswith("https://"))
 
-    check_analysis_journey(client, location_id, category, expected_status)
-    return (
+    checks = (
         "Discover and staff web pages responded.",
         "Staff account readiness, access, origin, cookie attributes and no-store passed.",
-        "Dated benchmark analysis, cited answer and public listing search passed.",
     )
+    if snapshot_suite:
+        return checks + _check_snapshot_suite(client)
+    check_analysis_journey(client, location_id, category, expected_status)
+    return checks + ("Dated benchmark analysis, cited answer and public listing search passed.",)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("origin", help="BizSpot web origin, such as https://bizspot.example")
-    parser.add_argument(
-        "--location-id", type=int, default=1259229, help="GeoNames ID (default: Pune)"
-    )
-    parser.add_argument("--category", choices=("cafe", "pharmacy", "grocery"), default="cafe")
+    parser.add_argument("--location-id", type=int, help="GeoNames ID (default: Pune)")
+    parser.add_argument("--category", choices=("cafe", "pharmacy", "grocery"))
     parser.add_argument(
         "--expect",
         choices=("complete", "limited"),
-        default="complete",
         help="Expected analysis status (default: complete)",
     )
     parser.add_argument("--local", action="store_true", help="Allow a loopback HTTP rehearsal")
+    parser.add_argument(
+        "--snapshot-suite",
+        action="store_true",
+        help="Check preset, custom, nearby and empty snapshots",
+    )
     args = parser.parse_args()
+    if args.snapshot_suite and any(
+        value is not None for value in (args.location_id, args.category, args.expect)
+    ):
+        parser.error(
+            "--snapshot-suite has fixed scenarios. Omit --location-id, --category and --expect."
+        )
     try:
         origin = validate_origin(args.origin, args.local)
         with httpx.Client(base_url=origin, timeout=30, follow_redirects=False) as client:
-            checks = check_deployment(client, origin, args.location_id, args.category, args.expect)
+            checks = check_deployment(
+                client,
+                origin,
+                PUNE_ID if args.location_id is None else args.location_id,
+                args.category or "cafe",
+                args.expect or "complete",
+                snapshot_suite=args.snapshot_suite,
+            )
     except PreflightError as error:
         parser.exit(1, f"Pilot preflight failed. {error}\n")
     for check in checks:
