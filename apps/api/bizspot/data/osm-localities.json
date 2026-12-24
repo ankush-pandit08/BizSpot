@@ -1,0 +1,211 @@
+{
+  "dataset_timestamp": "2026-12-20T21:21:20Z",
+  "provider_url": "https://download.geofabrik.de/asia/india/western-zone.html",
+  "places": [
+    {
+      "osm_node_id": 7817299730,
+      "name": "Turbhe",
+      "center": [
+        73.0135373,
+        19.0786216
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "osm_node_id": 619087714,
+      "name": "Turbhe Village",
+      "center": [
+        73.0141063,
+        19.0696733
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Turbhe Gaon"
+      ]
+    },
+    {
+      "osm_node_id": 5449635141,
+      "name": "Sanpada",
+      "center": [
+        73.0116775,
+        19.0607337
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "osm_node_id": 619082165,
+      "name": "Sanpada Village",
+      "center": [
+        73.0155613,
+        19.0630347
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Sanpada Gaon"
+      ]
+    },
+    {
+      "osm_node_id": 5501172877,
+      "name": "Rabale Village",
+      "center": [
+        73.0039386,
+        19.146658
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Rabale",
+        "Rabale Gaon"
+      ]
+    },
+    {
+      "osm_node_id": 10800031332,
+      "name": "MIDC - Rabale",
+      "center": [
+        73.0123365,
+        19.1425026
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Rabale MIDC",
+        "MIDC Rabale"
+      ]
+    },
+    {
+      "osm_node_id": 7805993712,
+      "name": "Juinagar",
+      "center": [
+        73.0158114,
+        19.0494859
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Jui Nagar"
+      ]
+    },
+    {
+      "osm_node_id": 5934004275,
+      "name": "Digha",
+      "center": [
+        72.9964178,
+        19.179578
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "osm_node_id": 5449635142,
+      "name": "Nerul West",
+      "center": [
+        73.0124752,
+        19.0370749
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Nerul"
+      ]
+    },
+    {
+      "osm_node_id": 5449635143,
+      "name": "Nerul East",
+      "center": [
+        73.0233188,
+        19.0370909
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Nerul"
+      ]
+    },
+    {
+      "osm_node_id": 5449635144,
+      "name": "Seawoods East",
+      "center": [
+        73.0231545,
+        19.0240071
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Seawoods"
+      ]
+    },
+    {
+      "osm_node_id": 5655392145,
+      "name": "Seawoods West",
+      "center": [
+        73.01457,
+        19.0139908
+      ],
+      "region": "Maharashtra",
+      "district": "Thane",
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Seawoods"
+      ]
+    }
+  ],
+  "existing_place_aliases": [
+    {
+      "id": 6619347,
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "id": 6698268,
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "id": 7497853,
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Koparkhairane"
+      ]
+    },
+    {
+      "id": 7279599,
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "id": 1271375,
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "id": 8133395,
+      "search_context": "Navi Mumbai",
+      "aliases": []
+    },
+    {
+      "id": 1276554,
+      "search_context": "Navi Mumbai",
+      "aliases": [
+        "Belapur Village"
+      ]
+    }
+  ]
+}

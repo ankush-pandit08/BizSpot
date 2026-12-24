@@ -222,8 +222,9 @@ export function AnalysisReport({
           )}
           <p>
             Place names from{" "}
-            <a href="https://www.geonames.org/export/">GeoNames</a>. Scoring
-            version <strong>{version}</strong>.
+            <a href="https://www.geonames.org/export/">GeoNames</a> and{" "}
+            <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
+            Scoring version <strong>{version}</strong>.
           </p>
           <p>
             Use map scores to shortlist areas for an On-Site Check. During your

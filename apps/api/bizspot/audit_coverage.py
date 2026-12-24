@@ -3,14 +3,14 @@
 import argparse
 import json
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from .locations import catalog_areas, get_location
+from .locations import alternative_sample_places, catalog_areas, get_location
 from .models import Location
 from .provider import RANKABLE_AGE, OverpassProvider
-from .scoring import PROFILES, audit_categories
+from .scoring import CELL_EVIDENCE_STATES, PROFILES, audit_categories
 
 
 def _category_totals(snapshots: list[dict]) -> dict:
@@ -22,9 +22,36 @@ def _category_totals(snapshots: list[dict]) -> dict:
             "ranked_cell_results": sum(
                 sample["categories"][category]["ranked_cells"] for sample in snapshots
             ),
+            "cell_evidence": {
+                state: sum(
+                    sample["categories"][category]["cell_evidence"][state] for sample in snapshots
+                )
+                for state in CELL_EVIDENCE_STATES
+            },
         }
         for category in PROFILES
     }
+
+
+def _district_gap(category: dict, has_snapshots: bool) -> str:
+    cells = category["cell_evidence"]
+    if cells["ranked"]:
+        return "ranked"
+    if not has_snapshots:
+        return "no_snapshot"
+    customer = cells["missing_similar_businesses"]
+    competition = cells["missing_customer_places"]
+    if customer and competition:
+        return "signals_not_colocated"
+    if customer:
+        return "missing_similar_businesses"
+    if competition:
+        return "missing_customer_places"
+    if cells["missing_both"]:
+        return "neither_signal"
+    if cells["empty_sample"]:
+        return "empty_recent_samples"
+    return "no_recent_covered_cells"
 
 
 def _summarize(areas: list[dict]) -> dict:
@@ -50,6 +77,16 @@ def _summarize(areas: list[dict]) -> dict:
             for area in districts
         ),
         "categories": _category_totals(snapshots),
+        "district_evidence_gaps": {
+            category: dict(
+                sorted(
+                    Counter(
+                        area["categories"][category]["evidence_gap"] for area in districts
+                    ).items()
+                )
+            )
+            for category in PROFILES
+        },
     }
 
 
@@ -125,6 +162,7 @@ def audit_coverage(
         raise ValueError("Refresh lookahead must be zero or more days")
     lookahead = timedelta(days=refresh_within_days)
     samples = defaultdict(list)
+    sampled_places = defaultdict(list)
     batches = defaultdict(list)
     unavailable_ids = []
     unknown_ids = []
@@ -140,6 +178,7 @@ def audit_coverage(
             batches[timestamp, source.provider_url].append(_refresh_location(place))
         else:
             unavailable_ids.append(id_)
+        sampled_places[place.region, place.district].append(place)
         samples[place.region, place.district].append(
             {
                 "location": place.model_dump(mode="json", exclude={"population"}),
@@ -157,9 +196,12 @@ def audit_coverage(
 
     areas = []
     regions = defaultdict(list)
+    needs_alternative = {}
     for row in catalog_areas():
         snapshots = samples[row["region"], row["district"]]
         categories = _category_totals(snapshots)
+        for counts in categories.values():
+            counts["evidence_gap"] = _district_gap(counts, bool(snapshots))
         area = {
             "region": row["region"],
             "district": row["district"],
@@ -170,17 +212,32 @@ def audit_coverage(
         if row["district"] and not any(
             data["places_with_ranked_cells"] for data in categories.values()
         ):
-            area["next_sample_candidate"] = {
-                "id": row["id"],
-                "name": row["name"],
-                "catalog_population": row["population"] or None,
-            }
+            if snapshots:
+                key = (row["region"], row["district"])
+                needs_alternative[key] = sampled_places[key]
+                area["next_sample_candidate"] = None
+            else:
+                area["next_sample_candidate"] = {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "catalog_population": row["population"] or None,
+                }
         areas.append(area)
         regions[row["region"]].append(area)
 
+    alternatives = alternative_sample_places(needs_alternative)
+    for area in areas:
+        candidate = alternatives.get((area["region"], area["district"]))
+        if candidate:
+            area["next_sample_candidate"] = {
+                "id": candidate.id,
+                "name": candidate.name,
+                "catalog_population": candidate.population or None,
+            }
+
     return {
         "generated_at": now.isoformat(),
-        "scope": "GeoNames place labels and configured offline OpenStreetMap snapshots",
+        "scope": "GeoNames and supplementary OpenStreetMap place labels, with configured offline snapshots",
         "region_count": sum(region != "India" for region in regions),
         "unknown_snapshot_ids": unknown_ids,
         "summary": _summarize(areas),

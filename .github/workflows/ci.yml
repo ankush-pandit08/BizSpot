@@ -42,3 +42,36 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  release:
+    runs-on: ubuntu-latest
+    env:
+      BIZSPOT_SITE_ADDRESS: https://localhost
+      BIZSPOT_ORIGIN: https://localhost:8443
+      BIZSPOT_DATA_MODE: snapshot
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.release.yaml up --build --wait --wait-timeout 180
+      - name: Verify packaged HTTPS routes and staff cookie
+        run: |
+          set -euo pipefail
+          ca="$RUNNER_TEMP/bizspot-ca.pem"
+          for attempt in {1..10}; do
+            if docker compose -f compose.release.yaml exec -T edge cat /data/caddy/pki/authorities/local/root.crt > "$ca" && test -s "$ca"; then break; fi
+            sleep 1
+          done
+          test -s "$ca"
+          auth_headers="$RUNNER_TEMP/bizspot-staff-headers"
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --cacert "$ca" "$BIZSPOT_ORIGIN/discover" > /dev/null
+          curl --fail --silent --show-error --cacert "$ca" "$BIZSPOT_ORIGIN/maplibre/worker.mjs" > /dev/null
+          curl --fail --silent --show-error --cacert "$ca" -H 'X-Forwarded-For: 192.0.2.123' "$BIZSPOT_ORIGIN/api/v1/locations?q=Pune" | grep 'Pune'
+          api_logs=$(docker compose -f compose.release.yaml logs --no-color api)
+          echo "$api_logs" | grep 'GET /v1/locations?q=Pune'
+          if echo "$api_logs" | grep -E 'GET /v1/locations[?]q=Pune' | grep -Eq '(192[.]0[.]2[.]123|172[.]30[.]241[.]10):'; then exit 1; fi
+          curl --fail --silent --show-error --cacert "$ca" -D "$auth_headers" -X DELETE -H "Origin: $BIZSPOT_ORIGIN" "$BIZSPOT_ORIGIN/api/v1/staff/session" > /dev/null
+          grep -Ei '^cache-control: no-store' "$auth_headers"
+          grep -Ei '^set-cookie: __Host-bizspot-staff=.*[; ]secure' "$auth_headers"
+      - name: Show release service logs on failure
+        if: failure()
+        run: docker compose -f compose.release.yaml logs --no-color
+      - if: always()
+        run: docker compose -f compose.release.yaml down

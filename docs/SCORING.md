@@ -37,13 +37,29 @@ For the first field review, choose a ranked and an unranked area for the same bu
 
 ### Example field pair in Pune
 
-The bundled café analysis dated 14 December 2026 at 02:50:59 IST includes two adjacent areas with different ranking outcomes. These are map baselines for visits. Open Pune in snapshot mode and use **Show all map areas** to select the unranked area. Check that the saved dataset date matches the table before comparing to these counts.
+The bundled café analysis dated 24 December 2026 at 02:51:27 IST includes two adjacent areas with different ranking outcomes. These are map baselines for visits. Open Pune in snapshot mode and use **Show all map areas** to select the unranked area. Check that the saved dataset date matches the table before comparing to these counts.
 
 | Area | Centre (latitude, longitude) | Original ranking | Mapped customer locations | Mapped similar businesses |
 | --- | --- | --- | ---: | ---: |
 | B2 near Rangehills Corner | 18.537695, 73.833557 | Ranked | 4 | 2 |
 | B3 near Krushi Mahavidyalay | 18.537695, 73.840821 | Unranked | 2 | 0 |
 
-- **B2 customer locations** include one unnamed campus and three named places. [Unnamed campus](https://www.openstreetmap.org/node/10172966010) · [Sierra Wireless India](https://www.openstreetmap.org/node/10302014828) · [College of Agricultural Banking](https://www.openstreetmap.org/way/159301385) · [Government Polytechnic Pune](https://www.openstreetmap.org/way/281883250)
-- **B2 similar businesses** include two café records. [Starbucks](https://www.openstreetmap.org/node/9402107553) · [Red Moon Cafe](https://www.openstreetmap.org/way/360234234)
-- **B3 customer locations** include two campus records. Its map sample has zero similar businesses, so check whether any are present during the visit. [College of Agricultural Banking](https://www.openstreetmap.org/way/159301385) · [Krushi Mahavidyalay](https://www.openstreetmap.org/way/281844136)
+- **B2 customer locations**. The map sample contains 4 records. [Unnamed campus](https://www.openstreetmap.org/node/10172966010) · [Sierra Wireless India](https://www.openstreetmap.org/node/10302014828) · [College of Agricultural Banking](https://www.openstreetmap.org/way/159301385) · [Government Polytechnic Pune](https://www.openstreetmap.org/way/281883250)
+- **B2 similar businesses**. The map sample contains 2 records. [Starbucks](https://www.openstreetmap.org/node/9402107553) · [RED MOON CAFE](https://www.openstreetmap.org/way/360234234)
+- **B3 customer locations**. The map sample contains 2 records. [College of Agricultural Banking](https://www.openstreetmap.org/way/159301385) · [Krushi Mahavidyalay](https://www.openstreetmap.org/way/281844136)
+- **B3 similar businesses**. The map sample contains 0 records. Check for places during the visit.
+
+### Thane and Turbhe field review pairs
+
+The snapshot dated 24 December 2026 at 02:51:27 IST contains adjacent ranked and unranked areas for all three presets in Thane and Turbhe. These pairs are ready for an initial local field review. Each cell contains mapped customer places and either one or more mapped similar businesses, or none. Coordinates and counts below come from the scoring engine.
+
+| Place / category | Ranked cell, centre (lat, lon), mapped customer / similar | Unranked cell, centre (lat, lon), mapped customer / similar |
+| --- | --- | --- |
+| Thane café | E7 Talao Pali (19.193415, 72.978141), 4 / 1 | D6 ST Bus Stand - Khopat (19.200665, 72.970846), 1 / 0 |
+| Thane pharmacy | D7 Shishu Gyan Mandir (19.200665, 72.978141), 15 / 2 | D8 R. T. O/ Central Jail (19.200665, 72.985437), 2 / 0 |
+| Thane grocery | A6 Vasant Vihar (19.222415, 72.970846), 7 / 2 | B6 Voltas Gate (19.215165, 72.970846), 4 / 0 |
+| Turbhe café | E2 NMMT Stop (19.074995, 72.991673), 3 / 1 | D2 Rajiv Gandhi College (19.082245, 72.991673), 1 / 0 |
+| Turbhe pharmacy | A4 Koparkhairane NMMT Bus Station (19.103995, 73.006251), 9 / 1 | B4 Saraswati Skin and Eye Care Centre (19.096745, 73.006251), 7 / 0 |
+| Turbhe grocery | G5 Western College of Commerce & Business Management (19.060495, 73.013540), 5 / 1 | F5 NMMC School (19.067745, 73.013540), 6 / 0 |
+
+Open the named location and matching category, enable all map areas, and use **On-Site Check** for each cell. Confirm the source timestamp before recording the baseline. Check the full 600 m radius when practical. Record known closures, missing businesses and duplicate records as well as the aggregate counts. Repeat on different weekdays or times to compare footfall. Store the observations and export the CSV, grouping comparable complete visits by location, category, source date and original ranking status. Field observations are still pending.

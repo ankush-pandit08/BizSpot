@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!pyproject.toml
+!bizspot/
+!bizspot/**
+**/__pycache__/
+**/*.pyc

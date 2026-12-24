@@ -2,12 +2,16 @@ import type { NextConfig } from "next";
 
 const api = new URL(process.env.BIZSPOT_API_URL || "http://127.0.0.1:8000");
 
+const behindEdge = process.env.BIZSPOT_EDGE_PROXY === "1";
+
 const config: NextConfig = {
+  output: behindEdge ? "standalone" : undefined,
   poweredByHeader: false,
   agentRules: false,
   devIndicators: false,
   turbopack: { root: process.cwd() },
   async rewrites() {
+    if (behindEdge) return [];
     return [
       {
         source: "/api/v1/locations",

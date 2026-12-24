@@ -88,6 +88,10 @@ Open [Staff property review](http://localhost:3000/staff), sign in, and choose a
 
 For a deployment, set `BIZSPOT_STAFF_ORIGIN` on the API to the exact HTTPS origin used by the browser, with no trailing slash. For a local preview on another port, set it to that loopback origin. Configure trusted forwarding at the reverse proxy before opening the service to public traffic. The property and sign-in limits use the client address resolved by the API server, so remove untrusted client-supplied forwarding headers at the edge. [Uvicorn proxy settings](https://uvicorn.dev/settings/#http)
 
+### Package and deploy the pilot
+
+Use the [release stack and deployment guide](docs/DEPLOYMENT.md) to rehearse on loopback or launch on an approved HTTPS host.
+
 ### Check a pilot deployment
 
 After configuring the public HTTPS origin and creating a reviewer account, run the check against the same web address staff will use.
@@ -213,7 +217,7 @@ Open **Saved On-Site Checks** and choose **Download checks (CSV)** to review vis
 
 ## Refresh dated map evidence
 
-Run `python -m bizspot.refresh_region` with a PBF, its publisher checksum and boundary, and the selected GeoNames IDs. Review the preset and custom candidates and their comparison report before publishing. Run `python -m bizspot.audit_coverage --output district-coverage.json` to see searchable places by district and where bundled preset evidence can support rankings. The report includes separate refresh deadlines for preset and custom-business snapshots. Pass it to `refresh_region --renew-from-audit` to renew the same windows from a newer extract. [Verified refresh instructions](docs/DATA_SOURCES.md#prepare-a-verified-regional-refresh) · [District audit instructions](docs/DATA_SOURCES.md#audit-district-level-scoring-coverage)
+Run `python -m bizspot.refresh_region` with a PBF, its publisher checksum and boundary, and the selected GeoNames IDs. Review the preset and custom candidates and their comparison report before publishing. Run `python -m bizspot.audit_coverage --output district-coverage.json` to see searchable places by district and where bundled preset evidence can support rankings. The report includes separate refresh deadlines for preset and custom-business snapshots, the specific ranking evidence gaps by category, and independent alternative sample candidates for districts without rankings. Pass it to `refresh_region --renew-from-audit` to renew the same windows from a newer extract. [Verified refresh instructions](docs/DATA_SOURCES.md#prepare-a-verified-regional-refresh) · [District audit instructions](docs/DATA_SOURCES.md#audit-district-level-scoring-coverage)
 
 ## What the scores use
 

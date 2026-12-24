@@ -1,5 +1,249 @@
 # BizSpot AI progress
 
+## Nationwide map evidence renewed on 24 December
+
+Refreshed all 1,246 preset and 1,247 custom-business windows with the six checksum-verified Geofabrik extracts dated 24 December 2026 at 02:51:27 IST. Each existing location was retained and each renewed window fits its source extraction boundary. The seven-day ranking cutoff for the renewed evidence is 31 December 2026 at 02:51:27 IST.
+
+| Region | Preset windows | Custom windows | Previous ranked cells | Renewed ranked cells |
+| --- | ---: | ---: | ---: | ---: |
+| Central | 306 | 306 | 459 | 459 |
+| Eastern | 201 | 201 | 362 | 362 |
+| North-Eastern | 236 | 236 | 176 | 176 |
+| Northern | 185 | 185 | 822 | 820 |
+| Southern | 186 | 186 | 2390 | 2392 |
+| Western | 132 | 133 | 1153 | 1154 |
+
+The merged audit verified 761 directly sampled district groups and ranked results in 385 groups, compared with 385 before renewal. Gangavati gained two ranked pharmacy cells. Every previously ranked location and category pair retained at least one ranked cell. 150 preset windows have dated empty samples. The source date and scoring eligibility rules remain visible in the app.
+
+The revised bundle passed 3,738 preset and 1,247 custom HTTP analysis checks. The rebuilt local API returned 36 Pune café ranks through the dashboard using the renewed snapshot. The VPS transfer archive uses explicit deployment files and a separate SHA-256 integrity record. VPS access and domain details are still needed to deploy publicly.
+
+## Packaged HTTPS pilot verified on 24 December
+
+Added a production Compose stack with a Caddy HTTPS edge, a standalone Next.js image, a FastAPI image with the bundled evidence, a persistent property database, and service health checks. Only Caddy publishes host ports. The API trusts forwarded client addresses only from the edge on its dedicated network. The [deployment guide](DEPLOYMENT.md) covers loopback rehearsal, public DNS and TLS configuration, provider settings and database recovery. CI now includes a packaged HTTPS smoke job.
+
+Built and ran all three containers locally. The certificate-verified HTTPS snapshot preflight passed for Pune café, custom bakery, nearby analysis and the dated empty Kalimpong sample. Staff sign-in and sign-out passed with a secure host cookie, private cache headers and origin enforcement. Verified the forwarded address on the API logs, tested property database backup and restore in the packaged API, and confirmed that the web page, place search and MapLibre worker were served through the edge. Chromium rendered 36 ranked Pune café areas from the packaged snapshot API with simulated basemap tiles. Web lint, typing and formatting checks passed, along with 128 API tests and Ruff. The bundle used for this rehearsal had a ranking cutoff of 28 December 2026 at 02:51:20 IST.
+
+The local pilot is packaged and verified. Public launch still needs an approved host and DNS name, production provider permissions, quotas and monitoring, deployment preflight, and a screen-reader walkthrough. Measuring real-world accuracy requires dated field observations. The [Thane and Turbhe field pairs](SCORING.md#thane-and-turbhe-field-review-pairs) are ready for visits. Commercial partner verification needs an authorized feed or sample records.
+
+## Evidence gap diagnosis and independent district sampling on 22 December
+
+Extended the district audit with mutually exclusive cell-level missing-evidence counts, category-level district gap summaries, and alternative candidate selection. The audit suggests an independent padded catalog window outside the existing samples in its district when available. The scoring gates and weights remain as documented. The pre-expansion audit reproduced all 837 existing preset window results.
+
+The original 410 district groups without ranks each had an independent catalog candidate. Regional boundary checks confirmed 390 first-choice candidates and 19 other settlements. South Salmara Mancachar (Assam) has no additional independent window fully covered by the available extracts. Imported the other 409 windows into both snapshot bundles from the same checksum-verified extracts dated 21 December 2026 at 02:51:20 IST. The exact source cutoff remains 28 December 2026 at 02:51:20 IST.
+
+| Extract | Independent windows | Newly ranked district groups | Added ranked cells | Empty windows |
+| --- | ---: | ---: | ---: | ---: |
+| Central | 123 | 8 | 25 | 23 |
+| Eastern | 76 | 6 | 41 | 17 |
+| North-Eastern | 102 | 5 | 23 | 54 |
+| Northern | 52 | 6 | 21 | 2 |
+| Southern | 28 | 7 | 22 | 3 |
+| Western | 28 | 2 | 5 | 1 |
+| **Total** | **409** | **34** | **137** | **100** |
+
+The installed dataset contains 1,246 recent preset and 1,247 custom-business windows. All 761 labeled catalog district groups remain directly sampled. The audit reports 5,362 ranked preset cells across 385 district groups, leaving 376 without a reported ranking. The merged audit preserved every earlier result. The new category gap breakdown quantifies the sampled coverage:
+
+| Evidence gap in labeled groups | Café | Pharmacy | Grocery |
+| --- | ---: | ---: | ---: |
+| Ranked sample | 188 | 255 | 322 |
+| Recent samples are empty | 24 | 24 | 24 |
+| Neither required signal observed in assessed cells | 219 | 20 | 146 |
+| Missing mapped customer places | 42 | 1 | 17 |
+| Missing mapped similar businesses | 188 | 440 | 187 |
+| Signals found in separate cells | 100 | 21 | 65 |
+
+All 128 API regression tests and Ruff checks passed. All 3,738 preset and 1,247 custom-business HTTP analyses matched the installed evidence (4,985 checks total). Six desktop and mobile Playwright tests verified keyboard place search, result focus and map photo selection. Playwright also verified Jorhat with five ranked café areas on desktop and Yat-kirana with a dated empty sample on mobile, using the snapshot API and simulated basemap tiles across street, satellite, terrain and evidence views. The regular live-first dashboard returned HTTP 200 and five ranked café areas for Jorhat. The [field review pairs for Thane and Turbhe](SCORING.md#thane-and-turbhe-field-review-pairs) provide six matched ranked and unranked comparisons across the three presets using the renewed dates and observed map counts. Physical visits and independently verified business records remain necessary for real-world accuracy measurements. Investigate remaining gaps using targeted additional evidence, preserve unranked results when the criteria are unmet, and renew all windows before the cutoff. The independent sample count measures map coverage; it does not establish field accuracy.
+
+## Final district sample coverage and local release rehearsal on 22 December
+
+Imported the 16 remaining district or division samples from four checksum-verified Geofabrik regional extracts. Each complete padded evidence window fits its published extract boundary. Both preset and custom-business snapshots retain the source timestamp of 21 December 2026 at 02:51:20 IST and the seven-day cutoff of 28 December 2026 at 02:51:20 IST.
+
+| Extract | Added windows per bundle | Locations with preset rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Central | 3 | 0 | 0 |
+| Eastern | 3 | 1 | 1 |
+| Northern | 4 | 4 | 130 |
+| North-Eastern | 6 | 0 | 0 |
+| **Total** | **16** | **5** | **131** |
+
+The merged audit preserves all 821 earlier preset results. It now reports 837 current preset windows, 838 custom-business windows, and 5,225 ranked preset cells across 351 of 761 catalog district or division groups. All 761 labeled groups have at least one direct preset sample. The other 410 groups have insufficient mapped evidence for rankings. The catalog supports 549,073 searchable places, including 2,719 records without a district label and 36 without a region label. District sample coverage measures the catalog groups and their local windows. Other settlements continue to use bounded live analysis and eligible stored evidence. Three new samples have no mapped preset observations.
+
+Local release checks:
+
+- All 127 API regression tests passed. Ruff lint and formatting checks passed for 53 files. All 2,511 preset and 838 custom HTTP analyses matched the installed evidence and audit (3,349 analyses total).
+- Playwright verified desktop Tughlakabad (nine ranked café areas) and mobile Kusmi (zero ranked areas) using the installed snapshot API, with simulated basemap tiles across street, satellite, terrain and evidence appearances. Source attribution remained visible. The regular live-first dashboard returned HTTP 200 and independently reported nine ranked café areas for Tughlakabad using live evidence.
+- The isolated loopback web and API preflight passed staff access, origin checks, cookies, Pune café, Pune custom bakery, nearby Pune café, and the dated empty Kalimpong sample.
+- Twelve-sample local benchmarks returned full-journey p95 times of 3.52 seconds for Pune (concurrency three) and 74.01 milliseconds for Kalimpong (concurrency two). These measurements include local development-server overhead during processing.
+- Backup and restore verified SQLite integrity using a temporary test database with a provisioned staff account. The production or private property store was never used for this rehearsal.
+
+Remaining release work includes renewing the evidence before its cutoff, targeted investigation of the 410 unranked district groups, paired on-site map record and customer-anchor observations to measure real-world accuracy, an authorized property partner sample, assistive-technology testing, public-account scope, and an authorized HTTPS deployment with quotas, forwarding, alarms and preflight. Complete field measurements before presenting any accuracy percentage to judges.
+
+## Southern Zone district coverage expansion on 22 December
+
+Added 143 preset and custom-business windows from the checksum-verified Southern Zone extract dated 21 December 2026 at 02:51:20 IST. The district audit identified 133 previously unsampled GeoNames district or division groups whose largest catalog settlements have evidence windows fully inside the extract boundary. The batch also includes ten smaller settlements in Andhra Pradesh, Karnataka, Kerala, Tamil Nadu and Telangana, selected from the 1–5,000 and 5,001–25,000 catalog-population bands at least 12 km from the district sample. [Geofabrik Southern Zone extract](https://download.geofabrik.de/asia/india/southern-zone.html)
+
+| Region | Added windows | Locations with rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Andaman and Nicobar | 3 | 1 | 7 |
+| Andhra Pradesh | 26 | 22 | 318 |
+| Karnataka | 30 | 23 | 195 |
+| Kerala | 13 | 13 | 659 |
+| Lakshadweep | 1 | 0 | 0 |
+| Puducherry | 1 | 1 | 6 |
+| Tamil Nadu | 36 | 26 | 258 |
+| Telangana | 33 | 22 | 310 |
+
+The merged audit preserves every earlier preset result. It reports 821 preset windows, 822 custom-business windows and 5,094 ranked preset cells across 346 district or division groups. Direct preset evidence now covers 745 of 761 labeled district or division groups. Of the additional windows, 108 support at least one preset ranking and three have no mapped preset observations. All 1,753 added ranked cells retain the documented evidence gates. The source date remains eligible until 28 December 2026 at 02:51:20 IST.
+
+All 127 API tests passed. All 2,463 preset and 822 custom HTTP analyses matched the expanded audit. Playwright verified desktop Thiruvananthapuram with 25 ranked cafe areas and mobile Campbell Bay with a dated empty cafe sample across all four map appearances using simulated basemap tiles. The regular live-first dashboard independently returned 25 ranked cafe areas for Thiruvananthapuram.
+
+The remaining 16 district groups now have alternative candidate settlements whose complete evidence windows fit the verified regional boundaries. Their imports are pending. Review the 399 sampled groups with insufficient evidence for rankings. Field validation, renewal before the cutoff and HTTPS release verification remain open.
+
+## Eastern Zone district coverage expansion on 22 December
+
+Added 92 preset and custom-business windows from the checksum-verified Eastern Zone extract dated 21 December 2026 at 02:51:20 IST. The district audit identified 84 previously unsampled GeoNames district or division groups whose largest catalog settlements have evidence windows fully inside the extract boundary. The batch also includes eight smaller settlements in Bihar, Jharkhand, Odisha and West Bengal, selected from the 1–5,000 and 5,001–25,000 catalog-population bands at least 12 km from the district sample. [Geofabrik Eastern Zone extract](https://download.geofabrik.de/asia/india/eastern-zone.html)
+
+| Region | Added windows | Locations with rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Bihar | 32 | 12 | 31 |
+| Jharkhand | 20 | 3 | 15 |
+| Odisha | 23 | 5 | 13 |
+| West Bengal | 17 | 8 | 94 |
+
+The merged audit preserves every earlier preset result. It reports 678 preset windows, 679 custom-business windows and 3,341 ranked preset cells across 240 district or division groups. Direct preset evidence now covers 612 of 761 labeled district or division groups. Of the additional windows, 28 support at least one preset ranking and three have no mapped preset observations. All 153 added ranked cells retain the documented evidence gates. The source date remains eligible until 28 December 2026 at 02:51:20 IST.
+
+All 127 API tests passed. All 2,034 preset and 679 custom HTTP analyses matched the expanded audit. Playwright verified desktop Siliguri with six ranked cafe areas and mobile Kalyansingapuram with a dated empty cafe sample across all four map appearances using simulated basemap tiles. The regular live-first dashboard independently returned six ranked cafe areas for Siliguri.
+
+The remaining 149 unsampled district or division groups include 133 eligible Southern Zone groups. Review the evidence gaps in the 372 already sampled groups without rankings. Field visits, source renewal before the cutoff, and HTTPS staging remain open.
+
+## North-Eastern Zone district coverage expansion on 22 December
+
+Added 92 preset and custom-business windows from the checksum-verified North-Eastern Zone extract dated 21 December 2026 at 02:51:20 IST. The district audit identified 87 previously unsampled GeoNames district or division groups whose largest catalog settlements have evidence windows fully inside the extract boundary. The batch also includes five smaller settlements in Assam, Manipur, Meghalaya and Tripura, selected from the 1–5,000 and 5,001–25,000 catalog-population bands at least 12 km from the district sample. [Geofabrik North-Eastern Zone extract](https://download.geofabrik.de/asia/india/north-eastern-zone.html)
+
+| Region | Added windows | Locations with rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Arunachal Pradesh | 17 | 1 | 2 |
+| Assam | 28 | 7 | 22 |
+| Manipur | 12 | 1 | 1 |
+| Meghalaya | 10 | 2 | 7 |
+| Mizoram | 5 | 1 | 1 |
+| Nagaland | 10 | 0 | 0 |
+| Sikkim | 4 | 2 | 6 |
+| Tripura | 6 | 0 | 0 |
+
+The merged audit preserves every earlier preset result. It reports 586 preset windows, 587 custom-business windows and 3,188 ranked preset cells across 212 district or division groups. Direct preset evidence now covers 528 of 761 labeled district or division groups. Of the additional windows, 14 support at least one preset ranking and 21 have no mapped preset observations. All 39 added ranked cells retain the documented evidence gates. The source date remains eligible until 28 December 2026 at 02:51:20 IST.
+
+All 127 API tests passed. All 1,758 preset and 587 custom HTTP analyses matched the expanded audit. Playwright verified desktop Namchi with two ranked cafe areas and 320 px mobile Koloriang with a dated empty cafe sample across all four map appearances using simulated basemap tiles. The regular live-first dashboard independently returned two ranked cafe areas for Namchi.
+
+The remaining 233 unsampled district or division groups are concentrated in the Southern and Eastern regions, with smaller gaps elsewhere. Review insufficient evidence in the 316 sampled groups with no rankings. Field visits, recurring renewal before the cutoff, and HTTPS release verification remain open.
+
+## Northern Zone district coverage expansion on 21 December
+
+Added 116 preset and custom-business windows from the checksum-verified Northern Zone extract dated 21 December 2026 at 02:51:20 IST. The district audit identified 108 previously unsampled GeoNames district or division groups whose largest catalog settlements have evidence windows fully inside the extract boundary. The batch also includes eight smaller settlements in Haryana, Himachal Pradesh, Punjab and Rajasthan, selected from the 1–5,000 and 5,001–25,000 catalog-population bands at least 12 km from the district sample. [Geofabrik Northern Zone extract](https://download.geofabrik.de/asia/india/northern-zone.html)
+
+| Region | Added windows | Locations with rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Delhi | 6 | 6 | 175 |
+| Haryana | 22 | 14 | 46 |
+| Himachal Pradesh | 13 | 7 | 52 |
+| Jammu and Kashmir | 19 | 3 | 7 |
+| Ladakh | 1 | 1 | 1 |
+| Punjab | 23 | 12 | 65 |
+| Rajasthan | 32 | 14 | 75 |
+
+The merged audit preserves every earlier preset result. It reports 494 preset windows, 495 custom-business windows and 3,149 ranked preset cells across 198 district or division groups. Direct preset coverage now includes 441 of 761 labeled district or division groups. Of the additional windows, 57 support at least one preset ranking. All 116 contain mapped preset observations. All 421 added ranked cells retain the documented evidence gates. The source date remains eligible until 28 December 2026 at 02:51:20 IST.
+
+All 127 API tests passed. All 1,482 preset and 495 custom HTTP analyses matched the expanded audit. Playwright verified desktop Karol Bagh with 20 ranked cafe areas and mobile Chuari Khas with dated sparse evidence and zero rankings across all four map appearances using simulated basemap tiles. The live-first dashboard independently returned 20 ranked cafe areas for Karol Bagh.
+
+Remaining work includes direct samples in 320 unsampled district or division groups and review of the evidence gaps in 243 already sampled groups that have no ranked areas. Prioritize the remaining Southern, Eastern and North-Eastern windows, renew dated sources before their ranking cutoff, and conduct independent field visits to validate mapped counts and scoring assumptions. Release tasks include HTTPS staging, recovery and monitoring rehearsals, performance and assistive-technology verification, deployment authorization and user authentication. Verified commercial property intake still needs a permitted partner sample.
+
+## Central Zone district coverage expansion on 21 December
+
+Added 144 preset and custom-business windows from the checksum-verified Central Zone extract dated 21 December 2026 at 02:51:20 IST. The district audit identified 136 previously unsampled GeoNames district or division groups whose largest catalog settlements have evidence windows fully inside the extract boundary. The batch also includes eight smaller settlements in Chhattisgarh, Madhya Pradesh, Uttar Pradesh and Uttarakhand, selected from the 1–5,000 and 5,001–25,000 catalog-population bands at least 12 km from the district sample. [Geofabrik Central Zone extract](https://download.geofabrik.de/asia/india/central-zone.html)
+
+| Region | Added windows | Locations with rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Chhattisgarh | 25 | 2 | 3 |
+| Madhya Pradesh | 42 | 6 | 25 |
+| Uttar Pradesh | 67 | 23 | 124 |
+| Uttarakhand | 10 | 3 | 32 |
+
+The merged audit preserves every earlier preset result. It reports 378 preset windows, 379 custom-business windows and 2,728 ranked preset cells across 141 district or division groups. Of the additional windows, 34 support at least one preset ranking and 4 have no mapped preset observations. All 184 added ranked cells retain the documented evidence gates. The source date remains eligible until 28 December 2026 at 02:51:20 IST.
+
+All 127 API tests passed. All 1,134 preset and 379 custom HTTP analyses matched the expanded audit. Playwright verified desktop Meerut with five ranked cafe areas and 320 px mobile Lad with a dated empty cafe sample across all four map appearances using simulated basemap tiles. The live-first dashboard returned five ranked cafe areas for Meerut.
+
+Next, extend direct coverage in other unsampled district groups and collect independent field observations. The map-based rankings measure available mapped records. Field verification and HTTPS staging remain open.
+
+## Thane and Navi Mumbai locality coverage on 21 December
+
+GeoNames search lacked Turbhe, Sanpada, Rabale and several surrounding localities. Added a separately licensed set of 12 OpenStreetMap place nodes and municipal search aliases for seven existing GeoNames locations. The stable application IDs for supplementary records use the node ID plus 100,000,000,000. Qualified searches such as `Turbhe, Navi Mumbai` find the correct locality, and ambiguous Nerul results require a selection. [Turbhe map record](https://www.openstreetmap.org/node/7817299730)
+
+Added direct preset and custom windows for Thane and 19 nearby localities using the verified Western Zone extract dated 21 December 2026 at 02:51:20 IST. Each has sufficient mapped evidence for at least one preset category. The audit preserves every previous preset result and adds 435 ranked cells, bringing the total to 2,544 across 107 ranked district or division groups. India search now covers 549,073 catalog locations, with 234 preset and 235 custom fallback windows.
+
+| Location | Café areas | Pharmacy areas | Grocery areas |
+| --- | ---: | ---: | ---: |
+| Thane | 10 | 22 | 25 |
+| Navi Mumbai | 5 | 9 | 15 |
+| Vashi | 9 | 3 | 12 |
+| Kopar Khairane | 5 | 3 | 6 |
+| Airoli | 0 | 5 | 3 |
+| Ghansoli | 4 | 5 | 5 |
+| Kharghar | 3 | 5 | 5 |
+| Belapurpada | 6 | 9 | 15 |
+| Turbhe | 7 | 4 | 9 |
+| Turbhe Village | 6 | 1 | 5 |
+| Sanpada | 5 | 5 | 10 |
+| Sanpada Village | 6 | 4 | 10 |
+| Rabale Village | 1 | 3 | 7 |
+| MIDC - Rabale | 0 | 2 | 4 |
+| Juinagar | 3 | 8 | 12 |
+| Digha | 5 | 10 | 8 |
+| Nerul West | 7 | 8 | 15 |
+| Nerul East | 5 | 7 | 15 |
+| Seawoods East | 6 | 6 | 14 |
+| Seawoods West | 5 | 11 | 12 |
+
+
+All 127 API tests and 702 preset and 235 custom HTTP analysis checks passed. The production build, TypeScript, ESLint, Prettier and Ruff passed. Playwright used the renewed snapshot API and simulated basemap tiles to verify desktop Thane and mobile Turbhe in all four map appearances. A simulated device at Turbhe’s public map centre returned 10 ranked café areas within 3 km. The regular live-first dashboard independently returned 10 ranked café areas for Thane and seven for Turbhe. The real field agreement remains unmeasured.
+
+The map evidence reaches its next seven-day cutoff on 28 December 2026 at 02:51:20 IST. Continue coverage audits for undersampled regions and collect dated field observations before treating the rank as a validated business recommendation.
+
+## Western Zone district coverage expansion on 21 December
+
+Added 76 preset and custom-business windows from the checksum-verified Western Zone extract dated 21 December 2026 at 02:51:20 IST. The district audit identified 68 previously unsampled GeoNames district or division groups whose largest catalog settlements have evidence windows fully inside the extract boundary. The batch also includes eight smaller settlements in Gujarat and Maharashtra, selected from the 1–5,000 and 5,001–25,000 catalog-population bands at least 12 km from the district sample. [Geofabrik Western Zone extract](https://download.geofabrik.de/asia/india/western-zone.html)
+
+| Region | Added windows | Locations with rankings | Ranked cells added |
+| --- | ---: | ---: | ---: |
+| Dadra and Nagar Haveli and Daman and Diu | 3 | 1 | 2 |
+| Goa | 2 | 2 | 54 |
+| Gujarat | 34 | 13 | 51 |
+| Maharashtra | 37 | 25 | 390 |
+
+The merged audit preserves every earlier preset result. It reports 214 preset windows, 215 custom-business windows and 2,109 ranked preset cells across 107 district or division groups. Direct preset evidence now covers 197 catalog district or division groups. Of the additional windows, 41 support at least one preset ranking and one has no mapped preset observations. All 497 added ranked cells retain the documented evidence gates. The source date remains eligible until 28 December 2026 at 02:51:20 IST.
+
+All 126 API tests passed. All 642 preset and 215 custom HTTP analyses matched the expanded audit. Playwright verified desktop Panjim with six ranked café areas and 320 px mobile Asara with a dated empty café sample across all four map appearances using simulated basemap tiles. The running live-first dashboard also returned six ranked café areas for Panjim.
+
+Next, extend direct coverage in other unsampled district groups and collect independent field observations. The map-based rankings measure available mapped records. Field verification and HTTPS staging remain open.
+
+## India map evidence renewal on 21 December
+
+Renewed 138 preset and 139 custom-business windows using six publisher checksum-verified Geofabrik extracts. Their map dataset date is 21 December 2026 at 02:51:20 IST. The next seven-day ranking cutoff is 28 December 2026 at 02:51:20 IST. [Geofabrik India extracts](https://download.geofabrik.de/asia/india/index.html)
+
+| Region | Preset windows | Custom windows | Ranked preset cells |
+| --- | ---: | ---: | ---: |
+| Central | 36 | 36 | 250 |
+| Eastern | 30 | 30 | 167 |
+| North-Eastern | 36 | 36 | 114 |
+| Northern | 13 | 13 | 250 |
+| Southern | 15 | 15 | 615 |
+| Western | 8 | 9 | 216 |
+
+The expired bundle correctly gave zero ranked areas before renewal. The new audit supports 1,612 ranked preset cells in 67 district or division groups, compared with 1,612 while the previous dataset was still current. Compared with the previous fresh audit, all the same place and preset category combinations support rankings. The audit retains 15 verified empty preset windows and the original Kalyan and Ralegan Siddhi paths.
+
+All 126 API tests passed. All 414 preset and 139 custom HTTP analyses matched the renewed audit. The local web-origin snapshot preflight passed ranked Pune café and bakery, nearby Pune, and verified-empty Kalimpong. Playwright verified desktop Pune and 320 px mobile Kalimpong across all four map appearances using simulated basemap tiles. The original field pair still has the same source record counts and ranking status. The restored live-first dashboard also returned 36 ranked café areas for Pune using live map evidence.
+
+Continue regular renewal before the next cutoff. The Pune field visits and HTTPS staging verification remain pending.
+
 ## Link map records for field visits on 16 December
 
 The On-Site Check panel now has a checklist for the current analysis with the area centre, dataset timestamp and source. It shows the exact map records counted as potential customer locations and similar businesses. A mapped zero and an unavailable count have distinct messages. The existing dated Pune field pair now links the individual records in its bundled map baseline.

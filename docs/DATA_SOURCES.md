@@ -27,7 +27,7 @@ No external listing feed, contracted rent, footfall, or population provider is c
 
 The local SQLite catalog is adapted from GeoNames `IN.zip`, `admin1CodesASCII.txt`, and `admin2Codes.txt` under CC BY 4.0. It supplies place names, coordinates, and linked administrative labels. Some second-level labels describe a division. Population values help sort matches with the same name. The scoring evidence comes from OpenStreetMap. [GeoNames data and attribution](https://www.geonames.org/export/)
 
-The bundled snapshots are available under the ODbL. The six Geofabrik extracts that support the bundle are current to 14 December 2026 at 02:50:59 IST. Other places can query Overpass without an API key. Each ranked area needs recent source data with a nearby potential customer location and at least one similar mapped business. A zero count records an evidence gap. [Geofabrik India extracts](https://download.geofabrik.de/asia/india/index.html)
+The bundled snapshots are available under the ODbL. The six Geofabrik extracts that support the bundle are current to 21 December 2026 at 02:51:20 IST. Other places can query Overpass without an API key. Each ranked area needs recent source data with a nearby potential customer location and at least one similar mapped business. A zero count records an evidence gap. [Geofabrik India extracts](https://download.geofabrik.de/asia/india/index.html)
 
 Set `BIZSPOT_SNAPSHOT_DIR` to a directory of snapshots named by GeoNames ID. Capture from a connected Overpass endpoint with `python -m bizspot.capture data/1275339.json --location-id 1275339`, or import a local PBF with `python -m bizspot.import_extract INPUT.pbf OUTPUT.json --location-id ID --source-url SOURCE_URL`. The input extract must cover the selected grid and provide its replication timestamp or published UTC release time.
 
@@ -81,11 +81,13 @@ From the repository root, use the API virtual environment to generate a UTF-8 JS
 python -m bizspot.audit_coverage --output district-coverage.json
 ```
 
-The audit uses the configured preset snapshots, including the legacy Kalyan fallback. Use `--snapshot-dir` or `--kalyan-snapshot` to review another local set. It lists searchable place counts by GeoNames region and district or division label, snapshot freshness, the evidence source and bounds, and ranked-cell counts for café, pharmacy, and grocery. Unlabeled places have their own rows. Districts without a ranked sample get a candidate place based on the largest catalog population. Empty batch windows remain recorded in the specific batch's `coverage.json`.
+The audit uses the configured preset snapshots, including the legacy Kalyan fallback. Use `--snapshot-dir` or `--kalyan-snapshot` to review another local set. It lists searchable place counts by GeoNames region and district or division label, snapshot freshness, the evidence source and bounds, and ranked-cell counts for café, pharmacy, and grocery. Unlabeled places have their own rows. Districts without a ranked sample get a candidate place based on the largest catalog population. For districts with existing samples, the audit selects the largest GeoNames settlement whose padded window does not intersect any of those sampled windows. A null candidate means no independent catalog window was found. Check the extract boundary before importing an alternative. Empty batch windows remain recorded in the specific batch's `coverage.json`.
+
+Each preset sample reports `ranking_limit` and a mutually exclusive `cell_evidence` count for all grid cells: ranked, unavailable, stale, outside coverage, empty sample, missing both required signals, missing customer locations, or missing similar businesses. District category summaries combine these counts and report `evidence_gap`. `signals_not_colocated` indicates that the two required signals occur in separate assessed cells. `district_evidence_gaps` totals the labeled groups by category at national and regional levels. These are counts of sampled map evidence. Missing map records require additional sources or site visits to establish the actual conditions.
 
 The report’s `preset_refresh_plan` and `custom_refresh_plan` group their files by provider and dataset timestamp. Each group lists its places, seven-day ranking cutoff, and whether it is due or expired. The default lookahead is two days. Use `--refresh-within-days 3` to plan three days ahead. Both plans list unavailable snapshot IDs. The custom plan lists unknown IDs separately and includes valid dated empty windows and places covered only by the custom bundle. Use `--custom-snapshot-dir PATH` to examine a candidate custom bundle.
 
-The district ranking totals cover preset map windows. The custom refresh plan checks file validity and age without calculating a score for an individual business idea. A district with one ranked sample can still contain many places with unknown coverage. A recent snapshot can still lack the local observations needed by a category. [Latest district audit summary](PROGRESS.md#india-map-evidence-renewal-on-14-december)
+The district ranking totals cover preset map windows. The custom refresh plan checks file validity and age without calculating a score for an individual business idea. A district with one ranked sample can still contain many places with unknown coverage. A recent snapshot can still lack the local observations needed by a category. [Latest district audit summary](PROGRESS.md#evidence-gap-diagnosis-and-independent-district-sampling-on-22-december)
 
 ## Sample smaller places
 
@@ -100,6 +102,96 @@ The reviewed small-place IDs are listed below. The Eastern refresh also used `12
 - North-eastern used `1276788`, `13156819`, `13494530`, `10303668`, `12523544`, `8430502`, `12523851`, `1260769`, `13494529`, `12523320`, `13494540`, `1257976`.
 
 The 10 December North-Eastern expansion used an existing checksum-verified extract. It selected six places with catalog populations of 1–5,000 (`12519333`, `12519356`, `13156818`, `8740192`, `1266821`, `1261173`) and one town per state with a catalog population of 5,001–25,000 (`1268902`, `1263522`, `1263255`, `7701509`, `1266258`, `12523494`, `1268622`). All 13 windows cover distinct district or division groups that lacked a bundled preset sample and are included in both bundles. Three preset windows verified zero mapped records, while Kailashahar returned two ranked pharmacy areas. [Geofabrik North-Eastern Zone extract](https://download.geofabrik.de/asia/india/north-eastern-zone.html)
+
+The 21 December Western Zone expansion selected one fully covered candidate in each of 68 previously unsampled district or division groups. It also selected eight smaller settlements in Gujarat and Maharashtra from two positive catalog-population bands, at least 12 km from the corresponding district sample. All received both preset and custom snapshots. The source date and checksum match the renewed Western extract; the combined district audit confirms that earlier scores were preserved.
+
+- Dadra and Nagar Haveli and Daman and Diu: 1256259, 13665129, 1272502.
+- Goa: 1260607, 1263494.
+- Gujarat: 1278715, 1278685, 1262958, 1260777, 1276100, 1276032, 1275218, 1274285, 1261066, 1273687, 1253237, 1271715, 1269317, 1268773, 1262292, 1271717, 1264389, 1253591, 1262775, 1258819, 1275610, 1260173, 1259395, 1271107, 1258847, 1270099, 1255349, 1253074, 1279213, 7279741, 1264907, 13157047, 12501480, 1276653.
+- Maharashtra: 1279228, 1279105, 1278718, 1278149, 1276191, 1275539, 1267084, 1274693, 1272691, 1271558, 1270990, 1270072, 1269407, 1269395, 1266285, 1265014, 1272866, 1275248, 1262180, 1261977, 1261931, 1261012, 1253133, 1260341, 1260434, 1258338, 1257416, 1257055, 1256968, 1256436, 1252942, 1252908, 1252770, 10453057, 10214279, 1273397, 1256959.
+
+## Supplementary locality search
+
+The GeoNames SQLite index remains unchanged. The separate `osm-localities.json` file adds 12 place-labelled OpenStreetMap nodes around Navi Mumbai from the checksum-verified Western Zone extract dated 21 December 2026 at 02:51:20 IST. Existing GeoNames identifiers remain stable. A supplementary locality ID is 100,000,000,000 plus its OSM node ID. For example, Turbhe uses node 7817299730 and application ID 107817299730. Municipal search aliases support Navi Mumbai qualifiers for the associated existing places. The file retains each node ID, source date and coordinate. Unknown population values are kept out of population estimates. [Turbhe record](https://www.openstreetmap.org/node/7817299730) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
+
+The direct preset and custom windows cover Thane, Navi Mumbai, Vashi, Kopar Khairane, Airoli, Ghansoli, Kharghar, Belapurpada, Turbhe, Turbhe Village, Sanpada, Sanpada Village, Rabale Village, MIDC - Rabale, Juinagar, Digha, Nerul East and West and Seawoods East and West. Renewal uses the same Western source and preserves both the GeoNames-based and supplementary OSM-based window memberships.
+
+The 21 December Central Zone expansion selected one fully covered candidate in each of 136 previously unsampled district or division groups. It also selected eight smaller settlements in Chhattisgarh, Madhya Pradesh, Uttar Pradesh and Uttarakhand from two positive catalog-population bands, at least 12 km from the corresponding district sample. All received both preset and custom snapshots. The source date and checksum match the renewed Central extract; the combined district audit confirms that earlier scores were preserved.
+
+- Chhattisgarh: 1276084, 1276478, 1275700, 10781410, 1275971, 1258857, 1271464, 1274837, 1269177, 1267174, 1266216, 1266122, 1277769, 12495083, 1278869, 1262484, 1261870, 1259005, 1258831, 1257673, 1257242, 1278827, 1268031, 10704031, 10719792.
+- Madhya Pradesh: 1279299, 1258815, 1278297, 1256854, 1276389, 1275926, 1275068, 1277661, 1274337, 1274304, 1273587, 1273403, 1273066, 1272892, 1272540, 1270711, 1270375, 1269053, 1262395, 1259239, 1266928, 1263834, 1262771, 1261754, 1263949, 1260454, 1258342, 1258182, 1275762, 1256913, 1256826, 1256739, 1256593, 1256451, 1256693, 1256369, 7279754, 1257845, 1254534, 1253200, 1260600, 1254732.
+- Uttar Pradesh: 1279017, 1255024, 1271458, 1278708, 1278152, 1271976, 1277044, 1277799, 1258380, 1277525, 1277013, 1276736, 1270576, 1275679, 1275163, 1275120, 1261641, 1262634, 1273193, 1277397, 1258352, 1259686, 1276574, 1259064, 1258599, 1257806, 1255491, 1253747, 1271992, 1271912, 1271942, 1271885, 6954929, 1271306, 1271308, 1270996, 1270927, 1270393, 1270370, 1270216, 1269135, 1269006, 1268011, 1268962, 1267588, 1257268, 1265242, 12032137, 1267995, 1265157, 1264359, 1263311, 1263214, 1262995, 1262801, 1262332, 1257540, 1267115, 1256671, 1275921, 1256728, 1277232, 1255969, 1258207, 1278083, 10564658, 1257599.
+- Uttarakhand: 1278974, 1268814, 1270351, 1270498, 1259503, 1258003, 8740322, 1253628, 1272145, 1268513.
+
+The 21 December Northern Zone expansion selected one fully covered candidate in each of 108 previously unsampled district or division groups. It also selected eight smaller settlements in Haryana, Himachal Pradesh, Punjab and Rajasthan from two positive catalog-population bands, at least 12 km from the corresponding district sample. All received both preset and custom snapshots. The source date and checksum match the renewed Northern extract; the combined district audit confirms that earlier scores were preserved.
+
+- Delhi: 1267696, 1261481, 12069922, 10263153, 10263232, 1261913.
+- Haryana: 1278860, 1275899, 1274571, 1271951, 1271934, 1270022, 1277835, 1268907, 1268593, 1267708, 1254657, 1261772, 1271881, 6690108, 1260476, 1258178, 1258076, 1256052, 1255744, 1252797, 10152486, 1257879.
+- Himachal Pradesh: 1275631, 1274848, 1270454, 1252788, 1265709, 1272832, 1265376, 1263862, 1262151, 1255850, 1253782, 1273954, 1252714.
+- Jammu and Kashmir: 1278667, 1430991, 1277358, 1277085, 1272476, 1271729, 1269321, 1267486, 1266475, 1265734, 10002798, 1260618, 1167718, 1258715, 1267448, 1258891, 1257545, 1256414, 1253956.
+- Ladakh: 1260942.
+- Punjab: 6992326, 1276895, 1276070, 1265973, 10733738, 1279403, 1271883, 1276720, 1269937, 1268782, 1259827, 1264111, 1263622, 1262951, 1262578, 1260137, 1260107, 1257951, 1257402, 1261598, 1254868, 1256676, 1272546.
+- Rajasthan: 1278946, 1277214, 1277084, 1276901, 1276128, 1275960, 1275665, 1275103, 1274040, 1255560, 1273369, 1272805, 1272201, 1271685, 1270407, 1269507, 1269392, 1269027, 1268936, 1270090, 1266049, 1262216, 1260716, 1259338, 1258797, 1256949, 1256320, 1279394, 1254241, 1253986, 1256889, 1254538.
+
+The 22 December North-Eastern Zone expansion selected one fully covered candidate in each of 87 previously unsampled district or division groups. It also selected five smaller settlements in Assam, Manipur, Meghalaya and Tripura from two positive catalog-population bands, at least 12 km from the corresponding district sample. All received both preset and custom snapshots. The source date and checksum match the renewed North-Eastern extract; the combined district audit confirms that earlier scores were preserved.
+
+- Arunachal Pradesh: 1270167, 1255236, 12524323, 1260206, 1260404, 1252715, 8431490, 1254709, 9794231, 1255235, 11184668, 1256871, 12165950, 1254832, 1266668, 9782260, 8432290.
+- Assam: 11184586, 13156837, 1276867, 8541454, 1275321, 1255788, 1276728, 1256287, 1263787, 7302857, 1272694, 1270543, 1271050, 1270530, 1269993, 1272525, 1261181, 1264231, 7302854, 1261163, 1256388, 1254710, 1255031, 1254432, 11184398, 11185171, 13156801, 1265240.
+- Manipur: 9782490, 1256610, 11875582, 1268567, 1257693, 1268086, 1255234, 1254262, 1252851, 1255056, 1253904, 1262863.
+- Meghalaya: 1254244, 1264285, 11184460, 1261208, 1258048, 1258480, 1254046, 1268810, 1261205, 1253791.
+- Mizoram: 1261468, 12523346, 1264986, 1257771, 12572558.
+- Nagaland: 12523443, 1272552, 11184230, 1262824, 1254574, 12523425, 12523508, 1254148, 1254133, 1252840.
+- Sikkim: 1271631, 1270577, 1263776, 1262029.
+- Tripura: 1253987, 12523317, 1272852, 1275484, 1276502, 1278897.
+
+The 22 December Eastern Zone expansion selected one fully covered candidate in each of 84 previously unsampled district or division groups. It also selected eight smaller settlements in Bihar, Jharkhand, Odisha and West Bengal from two positive catalog-population bands, at least 12 km from the corresponding district sample. All received both preset and custom snapshots. The source date and checksum match the renewed Eastern extract; the combined district audit confirms that earlier scores were preserved.
+
+- Bihar: 1278446, 1278334, 1278148, 1277289, 1276609, 1278483, 1276300, 1273491, 1270965, 1269291, 1269557, 1276371, 1267480, 1267189, 1266489, 1264735, 1264570, 1261631, 1276393, 1259166, 1262710, 1257086, 1257804, 1257551, 1256698, 1256597, 1255927, 1274353, 1255983, 1270525, 10834734, 1262318.
+- Jharkhand: 1275362, 1274536, 1272979, 1272237, 1271493, 1271175, 1270722, 1269298, 1266622, 1268775, 1264839, 1260824, 1273626, 1274928, 1258686, 1257794, 1275984, 1256246, 11645204, 1276919.
+- Odisha: 1278593, 1277643, 1276686, 1276325, 1277599, 1273246, 1272780, 1260393, 12522807, 1268977, 1267283, 7279597, 1276023, 1264075, 1276942, 1261162, 1277514, 1258289, 1257542, 1255763, 1258315, 1268285, 1274822.
+- West Bengal: 1277264, 1266436, 1277508, 1256525, 1256409, 1269388, 1268990, 1269723, 1277820, 1256639, 1276058, 1266976, 1259163, 1348843, 1259009, 8986098, 1268566.
+
+The 22 December Southern Zone expansion selected one fully covered candidate in each of 133 previously unsampled district or division groups. It also selected ten smaller settlements in Andhra Pradesh, Karnataka, Kerala, Tamil Nadu and Telangana from two positive catalog-population bands, at least 12 km from the corresponding district sample. All received both preset and custom snapshots. The source date and checksum match the renewed Southern extract; the combined district audit confirms that earlier scores were preserved.
+
+- Andaman and Nicobar: 12524333, 1272607, 1259385.
+- Andhra Pradesh: 1278688, 1278672, 1264621, 1274106, 1274033, 1258932, 1272051, 1270668, 1268561, 1263898, 1264637, 1265491, 1253184, 1261927, 1261529, 1261848, 1260222, 1261045, 1270079, 1255647, 1254360, 1253084, 1275947, 1273800, 12261431, 1262196.
+- Karnataka: 1277936, 1276509, 1272473, 1276533, 1275701, 1275738, 1274821, 1274129, 1274220, 1274056, 1263780, 1273368, 1269920, 8740017, 1270752, 1270239, 1258474, 1258109, 1271662, 1263814, 1259012, 1258744, 1256515, 1254089, 1253952, 1267635, 1269935, 1252822, 1278117, 1257698.
+- Kerala: 1278985, 1254780, 1259091, 1265911, 1265873, 1268015, 1259411, 1260728, 1254335, 1254163, 1254187, 10878438, 11002689.
+- Lakshadweep: 1267390.
+- Puducherry: 1267887.
+- Tamil Nadu: 1269102, 1260692, 1261473, 1272847, 1272013, 12165956, 1268159, 1262204, 1267648, 1269934, 1264521, 1263247, 1262260, 8223943, 1253993, 1259896, 1259297, 1258451, 1260387, 1257629, 1267885, 1268707, 1278983, 1278840, 1263659, 8629640, 1254388, 1254361, 1278815, 1254348, 1254327, 1253286, 1253166, 1255947, 11563177, 1269796.
+- Telangana: 1279344, 7302847, 1269562, 1269256, 12522576, 1271819, 1268259, 1267755, 1267076, 8541672, 1264409, 1264407, 1263936, 1263230, 1265767, 12165955, 1262230, 1262067, 1261823, 1261288, 1261258, 1258662, 1256039, 7302826, 7302856, 1256377, 1255344, 1255004, 1252956, 1261760, 1275848, 1445938, 10490140.
+
+## Final district sample locations
+
+The 22 December boundary audit found alternative fully covered settlements for all 16 remaining catalog district groups. Both snapshot bundles now include these locations, using verified extracts dated 21 December 2026 at 02:51:20 IST. Five samples support preset rankings and three are verified empty preset samples. See the [final district audit and release rehearsal](PROGRESS.md#final-district-sample-coverage-and-local-release-rehearsal-on-22-december).
+
+| Region | District | Settlement | Location ID | Extract |
+| --- | --- | --- | ---: | --- |
+| Assam | Karimganj | Chapra | 13156897 | north-eastern |
+| Assam | South Salmara Mancachar | Hatsingimari | 11185376 | north-eastern |
+| Bihar | Buxar | Dumraon | 1272225 | eastern |
+| Chhattisgarh | Balrampur | Kusmi | 1265440 | central |
+| Chhattisgarh | Sukma | Sukma | 1255531 | central |
+| Delhi | East Delhi | Geeta Colony | 10265113 | northern |
+| Delhi | North East Delhi | Shiamgir | 10263277 | northern |
+| Delhi | Shahdara | Seelampur | 8593698 | northern |
+| Delhi | South East | Tughlakabad | 1254129 | northern |
+| Manipur | Tengnoupal | Sibong | 1256391 | north-eastern |
+| Meghalaya | South Garo Hills | Rongra | 1258051 | north-eastern |
+| Odisha | Nuapada | Kharhial | 1266924 | eastern |
+| Sikkim | Pakyong | Rangli | 1258487 | north-eastern |
+| Sikkim | Soreng | Soreng | 1255707 | north-eastern |
+| Uttar Pradesh | Maharajganj | Maharaganj | 1264433 | central |
+| West Bengal | Alipurduar | Alipur Duar | 1279003 | eastern |
+
+## Independent district sample expansion
+
+On 22 December, the diagnostic audit found independent catalog windows in all 410 district groups without a ranked sample. Boundary screening against the dated regional extracts allowed 409 distinct location windows. All were imported into the preset and custom-business bundles. The remaining South Salmara Mancachar candidate would require a different available extraction boundary or a different source. The second pass adds rankings in 34 district groups and records 100 new empty preset windows. The [latest progress audit](PROGRESS.md#evidence-gap-diagnosis-and-independent-district-sampling-on-22-december) lists results and category evidence gaps.
+
+## 24 December nationwide renewal
+
+All existing preset and custom-business windows were renewed with the six verified regional extracts dated 24 December 2026 at 02:51:27 IST. The seven-day cutoff is 31 December 2026 at 02:51:27 IST. See the [renewal audit](PROGRESS.md#nationwide-map-evidence-renewed-on-24-december) for changed ranking coverage.
 
 ## Shared snapshot coverage
 

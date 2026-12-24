@@ -24,6 +24,7 @@ bizspot = [
     "data/kalyan-pilot.json",
     "data/NOTICE.md",
     "data/india-places.sqlite3",
+    "data/osm-localities.json",
     "data/INDIA_PLACES_NOTICE.md",
     "data/india-service-area.json",
     "data/snapshots/*.json",

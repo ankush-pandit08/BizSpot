@@ -1,4 +1,5 @@
 import math
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -269,6 +270,41 @@ def score(
     )
 
 
+CELL_EVIDENCE_STATES = (
+    "ranked",
+    "unavailable",
+    "stale",
+    "outside_coverage",
+    "empty_sample",
+    "missing_both",
+    "missing_customer_places",
+    "missing_similar_businesses",
+)
+
+
+def _cell_evidence_counts(analysis: Analysis, dataset: Dataset | None, as_of: datetime) -> dict:
+    counts = Counter(dict.fromkeys(CELL_EVIDENCE_STATES, 0))
+    for area in analysis.areas:
+        if area.suitability is not None:
+            state = "ranked"
+        elif dataset is None:
+            state = "unavailable"
+        elif as_of > dataset.rankable_until:
+            state = "stale"
+        elif area.anchor_count is None:
+            state = "outside_coverage"
+        elif not dataset.points:
+            state = "empty_sample"
+        elif not area.anchor_count and not area.competitor_count:
+            state = "missing_both"
+        elif not area.anchor_count:
+            state = "missing_customer_places"
+        else:
+            state = "missing_similar_businesses"
+        counts[state] += 1
+    return dict(counts)
+
+
 def audit_categories(
     dataset: Dataset | None, place: Location, as_of: datetime
 ) -> dict[Category, dict]:
@@ -280,5 +316,7 @@ def audit_categories(
             "scoring_version": analysis.version,
             "ranked_cells": sum(area.suitability is not None for area in analysis.areas),
             "total_cells": len(analysis.areas),
+            "ranking_limit": analysis.ranking_limit,
+            "cell_evidence": _cell_evidence_counts(analysis, dataset, as_of),
         }
     return categories

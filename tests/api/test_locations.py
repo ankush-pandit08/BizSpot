@@ -4,7 +4,14 @@ from datetime import UTC, datetime
 
 import httpx
 
-from bizspot.locations import evidence_bounds, exact_location, get_location, search_locations
+from bizspot.locations import (
+    catalog_areas,
+    evidence_bounds,
+    exact_location,
+    get_location,
+    prompt_location_match,
+    search_locations,
+)
 from bizspot.main import app, evidence_provider
 from bizspot.provider import OverpassProvider, OverpassResponse, build_query
 
@@ -36,6 +43,25 @@ def test_named_places_remain_ambiguous_until_location_context_is_specific():
     assert len([place for place in results if place.name == "Rampur"]) > 1
     assert all(place.district == "Shimla" for place in results)
     assert exact_location("Rampur, Shimla") is None
+
+
+def test_osm_localities_and_qualified_geonames_aliases_resolve_to_the_right_centres():
+    turbhe = exact_location("Turbhe, Navi Mumbai")
+    assert turbhe.id == 107817299730
+    assert turbhe.center == (73.0135373, 19.0786216)
+    assert exact_location("Turbhe Village").id == 100619087714
+    assert search_locations("Turbhe")[0] == turbhe
+    assert get_location(turbhe.id) == turbhe
+    assert exact_location("Turbhe, Goa") is None
+    assert prompt_location_match("A bakery in Turbhe, Navi Mumbai")[0] == turbhe
+    assert exact_location("Vashi, Navi Mumbai").id == 6698268
+    assert exact_location("Koparkhairane, Thane").id == 7497853
+    assert exact_location("Rabale, Navi Mumbai").id == 105501172877
+    assert exact_location("Nerul") is None
+    assert exact_location("Nerul, Navi Mumbai") is None
+    assert {p.name for p in search_locations("Nerul, Navi Mumbai")} == {"Nerul East", "Nerul West"}
+    assert exact_location("Nerul, North Goa").id == 1261500
+    assert sum(row["searchable_places"] for row in catalog_areas()) == 549073
 
 
 def test_national_api_uses_selected_city_even_if_no_evidence_is_available(monkeypatch):
@@ -82,13 +108,23 @@ def test_national_api_uses_selected_city_even_if_no_evidence_is_available(monkey
                 json={"location_id": pune["id"], "city": "Mumbai", "category": "cafe"},
             )
             assert mismatch.status_code == 422
+            turbhe = (
+                await client.get("/v1/locations", params={"q": "Turbhe, Navi Mumbai"})
+            ).json()[0]
+            assert turbhe["id"] == 107817299730
+            result = await client.post(
+                "/v1/analysis", json={"location_id": turbhe["id"], "category": "cafe"}
+            )
+            assert result.status_code == 200
+            assert result.json()["location"]["center"] == turbhe["center"]
+            assert result.json()["status"] == "unavailable"
 
     app.dependency_overrides[evidence_provider] = UnavailableProvider
     try:
         asyncio.run(check())
     finally:
         del app.dependency_overrides[evidence_provider]
-    assert requests == [1259229]
+    assert requests == [1259229, 107817299730]
 
 
 def test_requests_are_deduplicated_per_location_without_reusing_another_location(monkeypatch):

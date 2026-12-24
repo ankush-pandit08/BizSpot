@@ -6,7 +6,12 @@ from datetime import UTC, datetime, timedelta
 from bizspot import locations
 from bizspot.audit_coverage import audit_coverage
 from bizspot.locations import evidence_bounds, get_location
-from bizspot.provider import EXTRACT_URL, OverpassProvider, build_query, custom_snapshot_digest
+from bizspot.provider import (
+    EXTRACT_URL,
+    OverpassProvider,
+    build_query,
+    custom_snapshot_digest,
+)
 
 NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
@@ -68,6 +73,9 @@ def test_coverage_keeps_catalog_search_and_ranked_samples_distinct(tmp_path, mon
     catalog = tmp_path / "places.sqlite3"
     make_catalog(catalog)
     monkeypatch.setattr(locations, "CATALOG_PATH", catalog)
+    supplement = tmp_path / "osm-localities.json"
+    supplement.write_text(json.dumps({"places": [], "existing_place_aliases": []}))
+    monkeypatch.setattr(locations, "OSM_LOCALITIES_PATH", supplement)
     monkeypatch.setenv("BIZSPOT_SNAPSHOT_DIR", str(tmp_path))
     monkeypatch.setenv("BIZSPOT_CUSTOM_SNAPSHOT_DIR", str(tmp_path / "no-custom"))
     monkeypatch.setenv("BIZSPOT_SNAPSHOT_PATH", str(tmp_path / "no-legacy.json"))
@@ -98,12 +106,29 @@ def test_coverage_keeps_catalog_search_and_ranked_samples_distinct(tmp_path, mon
     assert fresh["state"] == "recent"
     assert fresh["source"]["sample_size"] == 2
     assert fresh["categories"]["cafe"]["ranked_cells"] > 0
+    assert (
+        fresh["categories"]["cafe"]["cell_evidence"]["ranked"]
+        == fresh["categories"]["cafe"]["ranked_cells"]
+    )
+    assert sum(fresh["categories"]["cafe"]["cell_evidence"].values()) == 72
+    assert (
+        rows["Region A", "Shared District"]["categories"]["pharmacy"]["evidence_gap"]
+        == "neither_signal"
+    )
     second = rows["Region B", "Shared District"]
     assert second["snapshots"][0]["state"] == "old"
+    assert second["snapshots"][0]["categories"]["cafe"]["ranking_limit"] == "stale_evidence"
+    assert second["snapshots"][0]["categories"]["cafe"]["cell_evidence"]["stale"] == 72
+    assert second["categories"]["cafe"]["evidence_gap"] == "no_recent_covered_cells"
+    assert summary["district_evidence_gaps"]["cafe"] == {
+        "no_recent_covered_cells": 1,
+        "ranked": 1,
+    }
     assert second["categories"]["cafe"]["ranked_cell_results"] == 0
     assert second["next_sample_candidate"]["id"] == 4
     invalid = rows["Region B", None]
     assert invalid["snapshots"][0]["state"] == "unavailable"
+    assert invalid["snapshots"][0]["categories"]["cafe"]["cell_evidence"]["unavailable"] == 72
     assert "next_sample_candidate" not in invalid
 
     plan = report["preset_refresh_plan"]
@@ -140,6 +165,9 @@ def test_custom_refresh_plan_validates_files_and_includes_dated_empty_and_custom
     catalog = tmp_path / "places.sqlite3"
     make_catalog(catalog)
     monkeypatch.setattr(locations, "CATALOG_PATH", catalog)
+    supplement = tmp_path / "osm-localities.json"
+    supplement.write_text(json.dumps({"places": [], "existing_place_aliases": []}))
+    monkeypatch.setattr(locations, "OSM_LOCALITIES_PATH", supplement)
     provider = OverpassProvider()
     provider.snapshot = tmp_path / "no-legacy.json"
     provider.snapshot_dir = tmp_path / "preset"
@@ -166,3 +194,41 @@ def test_custom_refresh_plan_validates_files_and_includes_dated_empty_and_custom
     assert due["provider_url"] == EXTRACT_URL
     assert due["rankable_until"] == (NOW + timedelta(days=1)).isoformat()
     assert due["locations"] == [{"id": 2, "name": "Other Town", "region": "Region A"}]
+
+
+def test_audit_identifies_separated_signals_and_skips_overlapping_sample_candidates(
+    tmp_path, monkeypatch
+):
+    catalog = tmp_path / "places.sqlite3"
+    make_catalog(catalog)
+    with sqlite3.connect(catalog) as connection:
+        connection.execute("UPDATE places SET population=500 WHERE id=1")
+        connection.execute("UPDATE places SET lon=73.11, lat=19.21, population=400 WHERE id=2")
+        connection.execute("INSERT INTO places VALUES (7, 'Separate Town', 73.4, 19.6, 10, 1)")
+    monkeypatch.setattr(locations, "CATALOG_PATH", catalog)
+    supplement = tmp_path / "osm-localities.json"
+    supplement.write_text(json.dumps({"places": [], "existing_place_aliases": []}))
+    monkeypatch.setattr(locations, "OSM_LOCALITIES_PATH", supplement)
+    provider = OverpassProvider()
+    provider.snapshot = tmp_path / "no-legacy.json"
+    provider.snapshot_dir = tmp_path / "preset"
+    provider.snapshot_dir.mkdir()
+    provider.custom_snapshot_dir = tmp_path / "no-custom"
+    path = provider.snapshot_dir / "1.json"
+    write_snapshot(path, 1, 0)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["payload"]["elements"][0]["lon"] -= 0.02
+    payload["payload"]["elements"][1]["lon"] += 0.02
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    write_snapshot(provider.snapshot_dir / "3.json", 3, 0, empty=True)
+    report = audit_coverage(provider, as_of=NOW)
+    districts = {row["region"]: row for row in report["areas"] if row["district"]}
+    fresh = districts["Region A"]
+    category = fresh["categories"]["cafe"]
+    assert category["evidence_gap"] == "signals_not_colocated"
+    assert category["cell_evidence"]["missing_customer_places"] > 0
+    assert category["cell_evidence"]["missing_similar_businesses"] > 0
+    assert category["cell_evidence"]["ranked"] == 0
+    assert fresh["next_sample_candidate"]["id"] == 7
+    assert districts["Region B"]["categories"]["cafe"]["evidence_gap"] == "empty_recent_samples"
+    assert districts["Region B"]["categories"]["cafe"]["cell_evidence"]["empty_sample"] == 72

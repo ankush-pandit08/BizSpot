@@ -1301,7 +1301,8 @@ export function Dashboard() {
         <div className="data-disclosure-content">
           <p>
             Location search data from{" "}
-            <a href="https://www.geonames.org/export/">GeoNames</a>.
+            <a href="https://www.geonames.org/export/">GeoNames</a> and{" "}
+            <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
           </p>
           {result?.source ? (
             <>
