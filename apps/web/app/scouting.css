@@ -35,11 +35,17 @@
 .nav-links a {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
   min-height: 44px;
 }
 
 .nav-toggle {
   display: none;
+}
+
+.nav-links svg {
+  flex-shrink: 0;
+  color: var(--green);
 }
 
 #suitability-map,
@@ -1185,6 +1191,7 @@
   }
 
   .nav-links a {
+    gap: 10px;
     padding-inline: 12px;
     border-radius: 8px;
   }

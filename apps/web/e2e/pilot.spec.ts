@@ -356,13 +356,16 @@ test("defaults a plan with no place to device location and keeps a manual choice
     expect(request.nearby).toBeUndefined();
     await route.fulfill({ json: fixture });
   });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveTitle(/India location intelligence/);
   const worker = page.waitForResponse((response) =>
     response.url().endsWith("/maplibre/worker.mjs"),
   );
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page
+    .getByRole("list", { name: "Supported businesses" })
+    .getByRole("link", { name: /^Cafés/u })
+    .click();
   expect((await worker).ok()).toBe(true);
-  await expect(page).toHaveTitle(/India location intelligence/);
-  await page.getByRole("link", { name: /^Cafés Explore areas/ }).click();
   await expect(page).toHaveURL(/\/discover\?category=cafe#search-setup$/, {
     timeout: 20_000,
   });
@@ -511,6 +514,7 @@ test("opens public navigation and closes the phone menu after selection", async 
   } else {
     await expect(menu).toBeHidden();
   }
+  await expect(about.locator("svg")).toBeVisible();
   await about.click();
   await expect(
     page.getByRole("heading", { name: "About BizSpot" }),

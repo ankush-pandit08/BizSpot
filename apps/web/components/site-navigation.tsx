@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { ClipboardList, Info, Map, Menu, Trophy, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -52,15 +52,19 @@ export function SiteNavigation() {
         data-expanded={open}
       >
         <Link href="/discover#business-plan" onClick={() => setOpen(false)}>
+          <ClipboardList size={18} aria-hidden="true" />
           Business plan
         </Link>
         <Link href="/discover#suitability-map" onClick={() => setOpen(false)}>
+          <Map size={18} aria-hidden="true" />
           Explore map
         </Link>
         <Link href="/discover#results-heading" onClick={() => setOpen(false)}>
+          <Trophy size={18} aria-hidden="true" />
           Area results
         </Link>
         <Link href="/about" onClick={() => setOpen(false)}>
+          <Info size={18} aria-hidden="true" />
           About
         </Link>
       </div>
