@@ -141,7 +141,7 @@ function QuestionForm({
           </button>
         </div>
         <p id="evidence-question-help" className="filter-note">
-          BizSpot may send your typed question to Groq to understand it.
+          BizSpot may send your typed question to OpenRouter to understand it.
         </p>
       </form>
       <div className="question-response" aria-live="polite" aria-atomic="true">

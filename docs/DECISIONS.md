@@ -1,7 +1,7 @@
 # Architecture decisions
 
 - **One local workflow.** A synchronous bounded request and shared process cache support the pilot. Introduce durable jobs or Redis only when measurements justify either.
-- **Editable extraction.** The local grammar recognizes a limited set of English and INR patterns. Blank or ambiguous fields remain editable. Groq can fill the same fields when configured. Local rules remain available.
+- **Editable extraction.** The local grammar recognizes a limited set of English and INR patterns. Blank or ambiguous fields remain editable. OpenRouter can fill the same fields when configured. Local rules remain available.
 - **Map and scoring boundaries.** A versioned square grid and MapLibre GeoJSON are sufficient for 72 cells. Research H3 and deck.gl when broader coverage or additional layers warrant them.
 - **Provenance first.** Rank only with recent critical evidence. Use the Overpass dataset timestamp and source links, and expose rental and property gaps. Initialize PostGIS separately so API operation does not depend on a running database.
 - **Audit local samples nationwide.** Group the GeoNames catalog by region and district label. Replay the configured preset snapshots with the same evidence loader and scoring rules used by the API. Each audited result describes its local map window. Use the report to choose future samples while keeping the live queries on the analysis path.
@@ -20,7 +20,7 @@
 
 - **Refresh saved map results when snapshot files change.** Check the files used by named and nearby searches before serving cached evidence. Watch the nearby snapshot directory for new or removed windows. Respect the live-query retry cooldown when refreshing the saved evidence.
 
-- **Ground questions in the loaded analysis.** An opaque reference points to a bounded, short-lived analysis result. The server calculates answers and selects source links from that result. Groq can classify a typed question into a supported topic. The request to Groq carries the question text without attached map records, plan text, analysis identifiers, or device coordinates.
+- **Ground questions in the loaded analysis.** An opaque reference points to a bounded, short-lived analysis result. The server calculates answers and selects source links from that result. OpenRouter can classify a typed question into a supported topic. The request to OpenRouter carries the question text without attached map records, plan text, analysis identifiers, or device coordinates.
 
 - **Share analysis references through an opt-in local cache.** Workers on one host use a separate SQLite file. Inserting a result and enforcing the capacity limit are one transaction. The cache expires results at the lifetime or ranking cutoff and periodically deletes expired entries. Keep the file private and outside durable property backups because nearby results can include the selected location. [SQLite transactions](https://www.sqlite.org/lang_transaction.html)
 

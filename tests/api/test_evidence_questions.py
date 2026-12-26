@@ -141,10 +141,10 @@ def test_http_questions_reuse_the_named_analysis_and_cite_known_records(monkeypa
 
 
 def test_questions_keep_absent_empty_and_stale_evidence_distinct(monkeypatch):
-    async def unexpected_groq(*args, **kwargs):
+    async def unexpected_openrouter(*args, **kwargs):
         raise AssertionError("Missing evidence did not need external classification")
 
-    monkeypatch.setattr(evidence_questions, "request_groq_form", unexpected_groq)
+    monkeypatch.setattr(evidence_questions, "request_openrouter_form", unexpected_openrouter)
     request = EvidenceQuestion(analysis_id="a" * 32, topic="top")
     missing = asyncio.run(answer_question(score("cafe", None), request))
     assert missing.status == "insufficient" and missing.source is None
@@ -158,15 +158,17 @@ def test_questions_keep_absent_empty_and_stale_evidence_distinct(monkeypatch):
     assert not stale.examples
 
 
-def test_groq_receives_only_the_question_and_cannot_supply_answer_text(monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "test-only-value")
+def test_openrouter_receives_only_the_question_and_cannot_supply_answer_text(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-only-value")
     question = "सबसे अच्छा इलाका कौन सा है?"
     analysis = score("cafe", mapped_data())
     request = EvidenceQuestion(analysis_id="a" * 32, area_id="D4", question=question)
-    original = evidence_questions.request_groq_form
+    original = evidence_questions.request_openrouter_form
 
     def mock_handler(fields):
         def respond(http_request):
+            assert http_request.url == "https://openrouter.ai/api/v1/chat/completions"
+            assert http_request.headers["Authorization"] == "Bearer test-only-value"
             body = json.loads(http_request.content)
             assert body["messages"][-1] == {"role": "user", "content": question}
             assert body["response_format"]["json_schema"]["name"] == "bizspot_evidence_topic"
@@ -189,7 +191,7 @@ def test_groq_receives_only_the_question_and_cannot_supply_answer_text(monkeypat
 
     monkeypatch.setattr(
         evidence_questions,
-        "request_groq_form",
+        "request_openrouter_form",
         partial(
             original,
             transport=httpx.MockTransport(mock_handler({"topic": "top"})),
@@ -201,7 +203,7 @@ def test_groq_receives_only_the_question_and_cannot_supply_answer_text(monkeypat
 
     monkeypatch.setattr(
         evidence_questions,
-        "request_groq_form",
+        "request_openrouter_form",
         partial(
             original,
             transport=httpx.MockTransport(

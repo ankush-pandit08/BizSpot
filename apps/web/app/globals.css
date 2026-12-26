@@ -145,9 +145,6 @@ button:disabled,
   max-width: 46ch;
   margin-top: 24px;
 }
-.start-form {
-  margin-top: 24px;
-}
 label {
   display: grid;
   gap: 6px;
@@ -174,16 +171,6 @@ input::placeholder,
 textarea::placeholder {
   color: var(--muted);
   opacity: 1;
-}
-.start-form textarea {
-  margin-top: 8px;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 12px;
-  align-items: center;
 }
 .preview {
   position: relative;
@@ -334,38 +321,6 @@ textarea::placeholder {
   margin-top: 6px;
   font-size: 0.9rem;
   color: var(--muted);
-}
-.discovery-form {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.discovery-form textarea {
-  display: block;
-  min-inline-size: 0;
-}
-.discovery-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 18px;
-}
-.discovery-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-.discovery-actions .text-button {
-  min-block-size: 44px;
-  padding-inline: 6px;
-}
-.discovery-actions .button {
-  min-inline-size: 175px;
 }
 .status {
   padding: 9px 12px;
@@ -677,20 +632,6 @@ textarea::placeholder {
     font-size: 0.77rem;
   }
 }
-.business-criteria p {
-  margin-top: 5px;
-  overflow-wrap: anywhere;
-}
-.business-anchors label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 6px 0;
-}
-.business-anchors input {
-  accent-color: var(--green);
-  width: auto;
-}
 .legend-transit {
   background: #825415;
 }
@@ -834,17 +775,6 @@ textarea::placeholder {
   font-size: 0.86rem;
   font-weight: 750;
 }
-.area-landmark {
-  display: flex;
-  align-items: start;
-  gap: 5px;
-  margin-top: 4px;
-}
-.area-landmark svg {
-  flex: none;
-  margin-top: 3px;
-  color: var(--green);
-}
 .score-tag {
   flex: none;
   display: grid;
@@ -969,42 +899,10 @@ textarea::placeholder {
   padding: 4px 0 4px 16px;
 }
 .factors a,
-.data-disclosure a,
 .visit-map-records a {
   color: var(--green);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-.data-disclosure {
-  margin-top: 12px;
-  padding: 0 12px;
-  border-block-start: 1px solid var(--line);
-  scroll-margin-top: 12px;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-.data-disclosure summary {
-  padding: 10px 0;
-  cursor: pointer;
-  font-weight: 650;
-}
-.data-disclosure summary span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-inline-start: 3px;
-  color: var(--green);
-}
-.data-disclosure summary small {
-  display: inline-block;
-  margin-inline-start: 8px;
-  font-size: inherit;
-  font-weight: 400;
-}
-.data-disclosure-content {
-  display: grid;
-  gap: 5px;
-  padding-block-end: 12px;
 }
 @media (max-width: 1020px) {
   .workspace {
@@ -1065,12 +963,6 @@ textarea::placeholder {
   }
   .dashboard-heading a {
     white-space: nowrap;
-  }
-  .discovery-footer {
-    grid-template-columns: 1fr;
-  }
-  .discovery-actions {
-    justify-content: space-between;
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);

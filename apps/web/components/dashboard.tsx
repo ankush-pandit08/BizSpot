@@ -7,11 +7,15 @@ import {
   ChevronRight,
   CircleHelp,
   ClipboardCheck,
-  Database,
   FileText,
+  GripHorizontal,
   LocateFixed,
   MapPin,
+  MapPinned,
   SlidersHorizontal,
+  Sparkles,
+  Store,
+  UsersRound,
 } from "lucide-react";
 import {
   useCallback,
@@ -20,22 +24,20 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type FormEvent,
 } from "react";
 import {
   apiPost,
   CATEGORIES,
-  CUSTOMER_PLACES,
   businessLabel,
-  type BusinessProfile,
-  type CustomerPlace,
   INDIA_BOUNDS,
   EMPTY_REQUIREMENTS,
   EXAMPLE,
   evidenceDate,
+  isCategory,
   locationLabel,
   PARTIAL_COVERAGE_NOTE,
-  PROMPT_KEY,
   unrankedAnalysisMessage,
   type Analysis,
   type Area,
@@ -43,6 +45,7 @@ import {
   type Location,
   type MapBounds,
   type Point,
+  type Position,
   type Requirements,
 } from "@/lib/pilot";
 import {
@@ -50,18 +53,19 @@ import {
   RADIUS_OPTIONS,
   distanceLabel,
   getDeviceLocation,
+  isIndiaSearchCenter,
   nearbyMapBounds,
-  type DeviceLocation,
+  type NearbyCenter,
   type NearbySearch,
 } from "@/lib/nearby";
 import { LocationSearch } from "./location-search";
+import { AreaVisitActions } from "./area-visit-actions";
+import { areaMarkers, type AreaMarker } from "@/lib/area-presentation";
+import { NeighborhoodArt } from "./neighborhood-art";
 import { PilotMap } from "./pilot-map";
 import { LocationPhotos } from "./location-photos";
 import type { PhotoTarget } from "@/lib/street-photos";
-import type { Appearance } from "@/lib/map-appearance";
 import { DecisionLab } from "./decision-lab";
-import { EvidenceQuestions } from "./evidence-questions";
-import { PropertyListings } from "./property-listings";
 import { AnalysisReport } from "./analysis-report";
 import { OnSiteCheckForm, SavedOnSiteChecks } from "./on-site-check";
 import {
@@ -86,6 +90,13 @@ const poiLabel: Record<string, string> = {
   office: "Office",
 };
 const numberValue = (value: string) => (value ? Number(value) : null);
+const planExamples: Record<Category, string> = {
+  cafe: EXAMPLE,
+  pharmacy:
+    "I want to open a pharmacy in Pune with a monthly rent budget of ₹30,000.",
+  grocery:
+    "I want to open a grocery store in Pune with an investment of ₹8 lakh.",
+};
 
 function analysisResultMessage(
   result: Analysis | undefined,
@@ -209,28 +220,25 @@ function SiteCheckMapRecords({
 }
 
 function Evidence({
-  area,
+  marker,
+  analysis,
   points,
   onSiteCheck,
   onPhotos,
+  onShowMap,
 }: {
-  area: Area;
+  marker: AreaMarker;
+  analysis: Analysis;
   points: Map<string, Point>;
   onSiteCheck: () => void;
   onPhotos: (opener: HTMLButtonElement) => void;
+  onShowMap: () => void;
 }) {
+  const { area, title } = marker;
   return (
     <section className="area-evidence" aria-labelledby="area-heading">
       <header className="area-evidence-heading">
-        <div>
-          <h3 id="area-heading">{area.name}</h3>
-          {area.landmark && (
-            <p className="area-landmark">
-              <MapPin aria-hidden="true" size={14} />
-              <span>Near {area.landmark}</span>
-            </p>
-          )}
-        </div>
+        <h3 id="area-heading">{title}</h3>
         <div
           className={
             "score-tag" + (area.suitability === null ? " unranked" : "")
@@ -244,7 +252,39 @@ function Evidence({
           </strong>
         </div>
       </header>
-      <p className="area-reason">{area.reason}</p>
+      <AreaVisitActions
+        marker={marker}
+        analysis={analysis}
+        onShowMap={onShowMap}
+      />
+      <div className="area-explanation">
+        <h4>
+          {area.suitability === null
+            ? "Why this area is unranked"
+            : "Why this area ranked"}
+        </h4>
+        <p className="area-reason">{area.reason}</p>
+      </div>
+      <div className="evidence-overview">
+        <dl>
+          <div>
+            <dt>
+              <Store size={15} aria-hidden="true" /> Mapped similar businesses
+            </dt>
+            <dd>{area.competitor_count ?? "Unknown"}</dd>
+          </div>
+          <div>
+            <dt>
+              <UsersRound size={15} aria-hidden="true" /> Mapped potential
+              customer places
+            </dt>
+            <dd>{area.anchor_count ?? "Unknown"}</dd>
+          </div>
+        </dl>
+        <p>
+          Map records may miss some places. Confirm activity and rent on site.
+        </p>
+      </div>
       <div className="area-actions">
         <button type="button" onClick={onSiteCheck}>
           <ClipboardCheck aria-hidden="true" size={15} />
@@ -257,36 +297,6 @@ function Evidence({
           <Camera aria-hidden="true" size={15} />
           <span>Nearby photos</span>
         </button>
-      </div>
-      <div className="evidence-overview">
-        <h4>Map evidence</h4>
-        <dl>
-          <div>
-            <dt>Evidence quality</dt>
-            <dd>
-              {area.confidence === "limited"
-                ? "Map data only"
-                : "Too little data"}
-            </dd>
-          </div>
-          <div>
-            <dt>Similar businesses</dt>
-            <dd>
-              {area.competitor_count === 0
-                ? "None recorded"
-                : (area.competitor_count ?? "Unknown")}
-            </dd>
-          </div>
-          <div>
-            <dt>Potential customer locations</dt>
-            <dd>
-              {area.anchor_count === 0
-                ? "None recorded"
-                : (area.anchor_count ?? "Unknown")}
-            </dd>
-          </div>
-        </dl>
-        <p>Map records may miss some places.</p>
       </div>
       {area.factors.length > 0 && (
         <div className="factors">
@@ -314,34 +324,51 @@ function Evidence({
           ))}
         </div>
       )}
+      <p className="area-map-reference">Map reference {area.id}</p>
     </section>
   );
 }
 
-export function Dashboard() {
+const MIN_MAP_HEIGHT = 250;
+const MAX_MAP_HEIGHT = 850;
+const MAP_RESIZE_KEYS = {
+  ArrowUp: -24,
+  ArrowDown: 24,
+  Home: -MAX_MAP_HEIGHT,
+  End: MAX_MAP_HEIGHT,
+};
+
+export function Dashboard({
+  initialCategory,
+}: {
+  initialCategory: Category | null;
+}) {
   const prompt = useRef<HTMLTextAreaElement>(null);
   const preferences = useRef<HTMLDetailsElement>(null);
-  const [requirements, setRequirements] =
-    useState<Requirements>(EMPTY_REQUIREMENTS);
-  const [businessProfile, setBusinessProfile] =
-    useState<BusinessProfile | null>(null);
+  const [requirements, setRequirements] = useState<Requirements>({
+    ...EMPTY_REQUIREMENTS,
+    category: initialCategory,
+  });
   const [placeSelection, setPlaceSelection] = useState<{
     location: Location;
     source: "search" | "plan";
   } | null>(null);
   const place = placeSelection?.location ?? null;
-  const [deviceLocation, setDeviceLocation] = useState<DeviceLocation | null>(
-    null,
-  );
+  const [nearbyCenter, setNearbyCenter] = useState<NearbyCenter | null>(null);
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [unresolvedPlace, setUnresolvedPlace] = useState(false);
   const nearbyView = useMemo(
     () =>
-      !place && !unresolvedPlace && deviceLocation
-        ? { ...deviceLocation, radius_km: radiusKm }
+      !place && !unresolvedPlace && nearbyCenter
+        ? { ...nearbyCenter, radius_km: radiusKm }
         : undefined,
-    [place, unresolvedPlace, deviceLocation, radiusKm],
+    [place, unresolvedPlace, nearbyCenter, radiusKm],
   );
+  const nearbyLabel = nearbyView
+    ? nearbyView.accuracy_m === undefined
+      ? "Map pin"
+      : "My location"
+    : null;
   const [completed, setCompleted] = useState<{
     analysis: Analysis;
     completedAt: string;
@@ -362,21 +389,38 @@ export function Dashboard() {
     photoOpener.current?.focus({ preventScroll: true });
     photoOpener.current = null;
   }
-  const [mapAppearance, setMapAppearance] = useState<Appearance>("street");
+  const [mapHeight, setMapHeight] = useState(420);
+  const mapDrag = useRef<{ pointer: number; y: number; height: number } | null>(
+    null,
+  );
+  function resizeMap(height: number) {
+    setMapHeight(
+      Math.max(MIN_MAP_HEIGHT, Math.min(MAX_MAP_HEIGHT, Math.round(height))),
+    );
+  }
   const [reportVisit, setReportVisit] = useState<SiteVisit | null>(null);
   const reportButton = useRef<HTMLButtonElement>(null);
   const result = completed?.analysis;
   const [selected, setSelected] = useState("");
+  const mapPanel = useRef<HTMLElement>(null);
+  const [mapFocus, setMapFocus] = useState<{ area: Area }>();
+
+  function showAreaOnMap(area: Area) {
+    setSelected(area.id);
+    setMapFocus({ area });
+    mapPanel.current?.focus({ preventScroll: true });
+    mapPanel.current?.scrollIntoView({ block: "start" });
+  }
   const [checkFor, setCheckFor] = useState<Area | null>(null);
   const savedChecks = useSyncExternalStore(
     subscribeToVisits,
     savedVisitsSnapshot,
     serverVisitsSnapshot,
   );
-  const sources = useRef<HTMLDetailsElement>(null);
+  const sources = useRef<HTMLDialogElement>(null);
 
   function revealSources() {
-    if (sources.current) sources.current.open = true;
+    if (sources.current && !sources.current.open) sources.current.showModal();
   }
   const visitHeading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState<
@@ -409,8 +453,10 @@ export function Dashboard() {
           .filter(Boolean)
           .join(" · ")
       : "";
-  const rankedAreas =
-    result?.areas.filter((cell) => cell.suitability !== null) ?? [];
+  const rankedAreas = useMemo(
+    () => result?.areas.filter((cell) => cell.suitability !== null) ?? [],
+    [result],
+  );
   const rankedCount = rankedAreas.length;
   const mapBounds = useMemo<MapBounds>(() => {
     if (result) {
@@ -426,16 +472,6 @@ export function Dashboard() {
     () => new Map(result?.points.map((point) => [point.id, point])),
     [result],
   );
-
-  useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(PROMPT_KEY);
-      if (saved && prompt.current) prompt.current.value = saved;
-      sessionStorage.removeItem(PROMPT_KEY);
-    } catch {
-      // Keep the manual input available.
-    }
-  }, []);
 
   useEffect(() => {
     if (checkArea) visitHeading.current?.focus();
@@ -458,11 +494,25 @@ export function Dashboard() {
     try {
       const parsed = await apiPost<{
         requirements: Requirements;
-        business_profile?: BusinessProfile | null;
-        method: "groq" | "local_rules";
+        business_profile?: unknown;
         location: Location | null;
         unresolved_location?: boolean;
       }>("requirements", { text });
+      if (
+        !isCategory(parsed.requirements.category) ||
+        parsed.business_profile
+      ) {
+        setRequirements((current) => ({ ...current, category: null }));
+        setCompleted(null);
+        setSelected("");
+        setShowFilters(true);
+        setError({
+          scope: "plan",
+          message:
+            "BizSpot currently supports cafés, pharmacies, and grocery stores. Choose one of those categories to continue.",
+        });
+        return;
+      }
       const unresolved = Boolean(parsed.unresolved_location);
       const keepSearchSelection =
         placeSelection?.source === "search" &&
@@ -474,7 +524,7 @@ export function Dashboard() {
           ? { location: parsed.location, source: "plan" as const }
           : null;
       setPlaceSelection(selection);
-      setBusinessProfile(parsed.business_profile ?? null);
+      if (selection) setNearbyCenter(null);
       setUnresolvedPlace(unresolved);
       setRequirements({
         ...parsed.requirements,
@@ -500,22 +550,14 @@ export function Dashboard() {
         preferences.current.open = true;
       }
       setNotice(
-        parsed.business_profile
-          ? "Search criteria are ready for " +
-              parsed.business_profile.name +
-              ". Review them before running the analysis."
-          : parsed.requirements.category
-            ? parsed.method === "groq"
-              ? "Groq filled the filters. Review them before running the analysis."
-              : "Local autofill filled the filters. Review them before running the analysis."
-            : "We couldn’t identify comparable businesses from this plan. Name the products or services you’ll offer, then fill the filters again.",
+        "Review your suggested search details below, then run your analysis.",
       );
-      if (!selection && !unresolved) {
+      if (!selection && !unresolved && !nearbyView) {
         setBusy("plan-location");
         try {
-          setDeviceLocation(await getDeviceLocation(deviceLocation));
+          setNearbyCenter(await getDeviceLocation());
         } catch (err) {
-          setDeviceLocation(null);
+          setNearbyCenter(null);
           setError({
             scope: "plan",
             message:
@@ -525,34 +567,49 @@ export function Dashboard() {
           });
         }
       }
-    } catch (err) {
+    } catch {
       setError({
         scope: "plan",
         message:
-          err instanceof Error
-            ? err.message
-            : "Could not read the plan. Try again.",
+          "We couldn’t suggest search details. Try again or fill them in below.",
       });
     } finally {
       setBusy(null);
     }
   }
 
+  function selectNearbyCenter(center: NearbyCenter) {
+    setNearbyCenter(center);
+    setPlaceSelection(null);
+    setUnresolvedPlace(false);
+    setRequirements((current) => ({
+      ...current,
+      city: null,
+      location_id: null,
+    }));
+    setCompleted(null);
+    setSelected("");
+    setError(null);
+  }
+
+  function selectSearchPin([longitude, latitude]: Position) {
+    if (busy !== null) return;
+    setShowFilters(true);
+    if (!isIndiaSearchCenter(latitude, longitude)) {
+      setError({
+        scope: "location",
+        message: "Choose a point within India to start your search.",
+      });
+      return;
+    }
+    selectNearbyCenter({ latitude, longitude });
+  }
+
   async function useDeviceLocation() {
     setError(null);
     setBusy("location");
     try {
-      const position = await getDeviceLocation();
-      setDeviceLocation(position);
-      setPlaceSelection(null);
-      setUnresolvedPlace(false);
-      setRequirements((current) => ({
-        ...current,
-        city: null,
-        location_id: null,
-      }));
-      setCompleted(null);
-      setSelected("");
+      selectNearbyCenter(await getDeviceLocation());
     } catch (err) {
       setError({
         scope: "location",
@@ -571,43 +628,43 @@ export function Dashboard() {
     if (busy !== null) return;
     setError(null);
     setNotice("");
-    if (
-      (!requirements.category && !businessProfile) ||
-      (!place && unresolvedPlace)
-    ) {
+    if (!isCategory(requirements.category) || (!place && unresolvedPlace)) {
       setError({
         scope: "analysis",
         message: "Confirm the place and review the business search criteria.",
       });
       return;
     }
-    setBusy(place ? "analysis" : "analysis-location");
+    setBusy(place || nearbyView ? "analysis" : "analysis-location");
     setCheckFor(null);
     setCompleted(null);
     setSelected("");
     try {
-      const filters = {
-        ...requirements,
-        ...(businessProfile ? { business_profile: businessProfile } : {}),
-      };
-      let request: typeof filters & { nearby?: NearbySearch } = filters;
+      let request: Requirements & { nearby?: NearbySearch } = requirements;
       if (!place) {
-        const current = await getDeviceLocation(deviceLocation);
-        setDeviceLocation(current);
-        if (current.accuracy_m > radiusKm * 1_000) {
-          throw new Error(
-            "Your device location is too approximate. Increase the radius or search for a place.",
-          );
-        }
-        const { latitude, longitude, accuracy_m } = current;
-        const nearby = { latitude, longitude, accuracy_m, radius_km: radiusKm };
-        request = { ...filters, city: null, location_id: null, nearby };
+        const center = nearbyView ?? (await getDeviceLocation());
+        if (!nearbyView) setNearbyCenter(center);
+        const nearby = { ...center, radius_km: radiusKm };
+        request = { ...requirements, city: null, location_id: null, nearby };
       }
       setBusy("analysis");
-      const analysis = await apiPost<Analysis>("analysis", request);
+      const response = await apiPost<Analysis>("analysis", request);
+      const analysis =
+        nearbyLabel === "Map pin"
+          ? {
+              ...response,
+              city: nearbyLabel,
+              location: { ...response.location, name: nearbyLabel },
+            }
+          : response;
       setCompleted({ analysis, completedAt: new Date().toISOString() });
       setSelected(
-        analysis.areas.find((cell) => cell.suitability !== null)?.id ?? "",
+        analysis.areas.find((cell) => cell.suitability !== null)?.id ??
+          (analysis.status === "limited" &&
+          (analysis.source?.sample_size ?? 0) > 0
+            ? analysis.areas[0]?.id
+            : undefined) ??
+          "",
       );
       setAllCells(false);
     } catch (err) {
@@ -626,7 +683,7 @@ export function Dashboard() {
   function field<K extends keyof Requirements>(key: K, value: Requirements[K]) {
     setRequirements((current) => ({ ...current, [key]: value }));
     if (key === "category") {
-      setBusinessProfile(null);
+      setError(null);
       setCompleted(null);
       setSelected("");
     }
@@ -634,12 +691,29 @@ export function Dashboard() {
 
   const resultMessage = analysisResultMessage(result, rankedCount);
   const canCompare = Boolean(result?.source && result.areas.length >= 2);
-  const shortlist = rankedAreas.slice(0, 6);
   const showUnrankedPreview =
     result?.status === "limited" && (result.source?.sample_size ?? 0) > 0;
-  const previewCells = showUnrankedPreview
-    ? result.areas.slice(0, 6)
-    : shortlist;
+  const previewCells = useMemo(
+    () => (showUnrankedPreview ? result.areas : rankedAreas).slice(0, 3),
+    [rankedAreas, result, showUnrankedPreview],
+  );
+  const markerIndex = useMemo(
+    () =>
+      result
+        ? areaMarkers(result.areas, result.location.center)
+        : new Map<string, AreaMarker>(),
+    [result],
+  );
+  const selectedMarker = markerIndex.get(selected);
+  const extraMarker =
+    area && !previewCells.includes(area) ? selectedMarker : undefined;
+  const mapMarkers = useMemo(
+    () => [
+      ...previewCells.flatMap((cell) => markerIndex.get(cell.id) ?? []),
+      ...(extraMarker ? [extraMarker] : []),
+    ],
+    [extraMarker, markerIndex, previewCells],
+  );
   const displayCells = allCells
     ? result?.areas
     : area && !previewCells.includes(area)
@@ -651,20 +725,101 @@ export function Dashboard() {
       className="dashboard"
       hidden={reportOpen}
     >
-      <div className="dashboard-heading">
-        <div>
-          <h1>Find an area for your business</h1>
+      <section className="scouting-hero" aria-labelledby="scouting-title">
+        <div className="scouting-copy">
+          <h1 id="scouting-title">
+            Find your next
+            <br className="hero-heading-break" /> business location.
+          </h1>
           <p>
-            <MapPin size={16} />{" "}
-            {result
-              ? locationLabel(result.location)
-              : place
-                ? locationLabel(place)
-                : nearbyView
-                  ? "My location · " + radiusKm + " km radius"
-                  : "India"}
+            Compare locations across India for a café, pharmacy, or grocery
+            store.
           </p>
         </div>
+        <NeighborhoodArt />
+      </section>
+      <form
+        id="business-plan"
+        className="discovery-form"
+        aria-labelledby="business-plan-title"
+        onSubmit={extract}
+      >
+        <div className="discovery-intro">
+          <span className="discovery-icon" aria-hidden="true">
+            <Sparkles size={20} />
+          </span>
+          <h2 id="business-plan-title">Start with your business idea</h2>
+          <p>
+            Planning a café, pharmacy, or grocery store? Tell us what you have
+            in mind and we’ll suggest search details you can review.
+          </p>
+          <details className="discovery-privacy">
+            <summary>How we use your description</summary>
+            <p>
+              We may share it with a service that helps suggest search details.
+            </p>
+          </details>
+        </div>
+        <div className="discovery-editor">
+          <label htmlFor="business-prompt">Describe your business</label>
+          <textarea
+            id="business-prompt"
+            ref={prompt}
+            maxLength={600}
+            rows={3}
+            aria-describedby="business-plan-help"
+            placeholder="e.g. A pharmacy in Pune with a monthly rent budget of ₹30,000."
+          />
+          <p id="business-plan-help" className="filter-note">
+            No place in mind? We can ask to use your current location.
+          </p>
+          <div className="discovery-actions">
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy !== null}
+              onClick={() => {
+                if (prompt.current) {
+                  prompt.current.value =
+                    planExamples[requirements.category ?? "cafe"];
+                  prompt.current.focus();
+                }
+              }}
+            >
+              Use an example
+            </button>
+            <button
+              className="button plan-submit"
+              type="submit"
+              aria-disabled={busy !== null || undefined}
+            >
+              {busy === "extract"
+                ? "Preparing suggestions…"
+                : "Suggest search details"}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <p className="status form-feedback" role="status">
+            {busy === "plan-location" ? "Finding your location…" : notice}
+          </p>
+          {error?.scope === "plan" && (
+            <p className="status error" role="alert">
+              {error.message}
+            </p>
+          )}
+        </div>
+      </form>
+      <div className="dashboard-heading">
+        <p className="scouting-place">
+          <MapPin size={16} aria-hidden="true" />{" "}
+          {result
+            ? locationLabel(result.location)
+            : place
+              ? locationLabel(place)
+              : nearbyView
+                ? nearbyLabel + " · " + radiusKm + " km radius"
+                : "India"}
+        </p>
         <div className="dashboard-links">
           {completed && (
             <button
@@ -687,69 +842,26 @@ export function Dashboard() {
               Compare areas
             </a>
           )}
-          <a
+          <button
             className="text-button"
-            href="#evidence-source"
+            type="button"
+            aria-haspopup="dialog"
             onClick={revealSources}
           >
-            <CircleHelp size={16} /> About the data
-          </a>
+            <CircleHelp size={16} aria-hidden="true" /> About the data
+          </button>
         </div>
       </div>
-      <form className="discovery-form" onSubmit={extract}>
-        <label htmlFor="business-prompt">Describe your business</label>
-        <textarea
-          id="business-prompt"
-          ref={prompt}
-          maxLength={600}
-          rows={3}
-          aria-describedby="business-plan-help"
-          placeholder="e.g. A hair salon in Pune with a monthly rent budget of ₹30,000."
-        />
-        <div className="discovery-footer">
-          <p id="business-plan-help" className="filter-note">
-            Leave the place blank to use your device location with permission.
-            Autofill shares your plan with Groq when connected.
-          </p>
-          <div className="discovery-actions">
-            <button
-              type="button"
-              className="text-button"
-              disabled={busy !== null}
-              onClick={() => {
-                if (prompt.current) {
-                  prompt.current.value = EXAMPLE;
-                  prompt.current.focus();
-                }
-              }}
-            >
-              Use an example
-            </button>
-            <button
-              className="button plan-submit"
-              type="submit"
-              aria-disabled={busy !== null || undefined}
-            >
-              {busy === "extract" ? "Reading plan…" : "Fill filters from plan"}{" "}
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        <p className="status form-feedback" role="status">
-          {busy === "plan-location" ? "Finding your device location…" : notice}
-        </p>
-        {error?.scope === "plan" && (
-          <p className="status error" role="alert">
-            {error.message}
-          </p>
-        )}
-      </form>
-
-      <div className="workspace">
-        <aside className="filters panel" aria-label="Analysis filters">
+      <div className="workspace" data-results={Boolean(result) || undefined}>
+        <aside
+          className="filters panel"
+          id="search-setup"
+          aria-label="Analysis filters"
+        >
           <div className="panel-heading">
             <h2>
-              <SlidersHorizontal size={17} /> Choose a location and business
+              <SlidersHorizontal size={18} aria-hidden="true" /> Set up your
+              search
             </h2>
             <button
               type="button"
@@ -770,10 +882,11 @@ export function Dashboard() {
             <fieldset disabled={busy !== null}>
               <LocationSearch
                 selected={place}
-                usingDeviceLocation={Boolean(nearbyView)}
+                nearbyLabel={nearbyLabel}
                 onDeviceLocation={useDeviceLocation}
                 onSelect={(location) => {
                   setPlaceSelection({ location, source: "search" });
+                  setNearbyCenter(null);
                   setUnresolvedPlace(false);
                   setRequirements((current) => ({
                     ...current,
@@ -813,10 +926,10 @@ export function Dashboard() {
                   </select>
                 </label>
               )}
-              {nearbyView && (
-                <p className="filter-note">
-                  Your location is on the map. Estimated accuracy{" "}
-                  {distanceLabel(nearbyView.accuracy_m)}.
+              {nearbyView?.accuracy_m !== undefined && (
+                <p className="filter-note location-accuracy">
+                  Estimated accuracy ±{distanceLabel(nearbyView.accuracy_m)}. If
+                  the blue dot looks wrong, choose a point on the map.
                 </p>
               )}
               {!place && unresolvedPlace && (
@@ -828,23 +941,14 @@ export function Dashboard() {
               <label>
                 Business category
                 <select
-                  value={
-                    businessProfile ? "custom" : (requirements.category ?? "")
-                  }
-                  onChange={(event) =>
-                    field(
-                      "category",
-                      (event.target.value || null) as Category | null,
-                    )
-                  }
+                  value={requirements.category ?? ""}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    field("category", isCategory(value) ? value : null);
+                  }}
                   required
                 >
-                  <option value="">Use a plan or choose a preset</option>
-                  {businessProfile && (
-                    <option value="custom">
-                      {businessProfile.name} · from your plan
-                    </option>
-                  )}
+                  <option value="">Choose a category</option>
                   {Object.entries(CATEGORIES).map(([key, label]) => (
                     <option key={key} value={key}>
                       {label}
@@ -852,87 +956,36 @@ export function Dashboard() {
                   ))}
                 </select>
               </label>
-              {businessProfile && (
-                <details className="preferences business-criteria" open>
-                  <summary>Business search criteria</summary>
-                  <p className="filter-note">
-                    Compare mapped businesses that match the criteria below.
-                    Potential customer locations are clues about demand.
-                  </p>
-                  <p>
-                    <strong>Similar businesses</strong> ·{" "}
-                    {businessProfile.competitor_tags
-                      .map(({ key, value }) => key + "=" + value)
-                      .join(", ")}
-                  </p>
-                  <div
-                    className="business-anchors"
-                    role="group"
-                    aria-label="Potential customer locations"
-                  >
-                    <p>
-                      <strong>Potential customer locations</strong>
-                    </p>
-                    {(Object.keys(CUSTOMER_PLACES) as CustomerPlace[]).map(
-                      (kind) => {
-                        const selected = new Set(
-                          businessProfile.customer_places,
-                        );
-                        return (
-                          <label key={kind}>
-                            <input
-                              type="checkbox"
-                              checked={selected.has(kind)}
-                              disabled={
-                                selected.size === 1 && selected.has(kind)
-                              }
-                              onChange={(event) => {
-                                if (event.target.checked) selected.add(kind);
-                                else selected.delete(kind);
-                                setBusinessProfile({
-                                  ...businessProfile,
-                                  customer_places: [...selected],
-                                });
-                                setCompleted(null);
-                                setSelected("");
-                              }}
-                            />
-                            {CUSTOMER_PLACES[kind]}
-                          </label>
-                        );
-                      },
-                    )}
-                  </div>
-                </details>
-              )}
-              <label>
-                Total investment (₹)
-                <input
-                  type="number"
-                  min={1}
-                  max={1000000000}
-                  placeholder="e.g. 800000"
-                  inputMode="numeric"
-                  value={requirements.investment_inr ?? ""}
-                  onChange={(event) =>
-                    field("investment_inr", numberValue(event.target.value))
-                  }
-                />
-              </label>
-              <label>
-                Monthly rent budget (₹)
-                <input
-                  type="number"
-                  min={1}
-                  max={10000000}
-                  placeholder="e.g. 30000"
-                  inputMode="numeric"
-                  value={requirements.monthly_rent_inr ?? ""}
-                  onChange={(event) =>
-                    field("monthly_rent_inr", numberValue(event.target.value))
-                  }
-                />
-              </label>
+              <div className="scouting-budgets">
+                <label>
+                  Total investment (₹)
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000000000}
+                    placeholder="e.g. 800000"
+                    inputMode="numeric"
+                    value={requirements.investment_inr ?? ""}
+                    onChange={(event) =>
+                      field("investment_inr", numberValue(event.target.value))
+                    }
+                  />
+                </label>
+                <label>
+                  Monthly rent budget (₹)
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000000}
+                    placeholder="e.g. 30000"
+                    inputMode="numeric"
+                    value={requirements.monthly_rent_inr ?? ""}
+                    onChange={(event) =>
+                      field("monthly_rent_inr", numberValue(event.target.value))
+                    }
+                  />
+                </label>
+              </div>
               <details className="preferences" ref={preferences}>
                 <summary>Property and customer preferences</summary>
                 <label>
@@ -993,23 +1046,19 @@ export function Dashboard() {
                   />
                 </label>
               </details>
-              <p className="filter-note">
-                The map checks areas around your chosen place. Your budget and
-                preferences are saved here for review.
-              </p>
             </fieldset>
             <button
               className="button analysis-submit"
               type="submit"
               aria-disabled={busy !== null || undefined}
               disabled={
-                (!requirements.category && !businessProfile) ||
+                !isCategory(requirements.category) ||
                 (!place && unresolvedPlace)
               }
             >
               {busy === "analysis"
                 ? "Analyzing…"
-                : place
+                : place || nearbyLabel === "Map pin"
                   ? "Run analysis"
                   : "Find areas near me"}{" "}
               <ArrowRight size={16} aria-hidden="true" />
@@ -1040,6 +1089,11 @@ export function Dashboard() {
         <section
           id="suitability-map"
           className="map-panel panel"
+          ref={mapPanel}
+          tabIndex={-1}
+          style={
+            { "--dashboard-map-height": `${mapHeight}px` } as CSSProperties
+          }
           aria-label="Location suitability map"
           aria-busy={busy === "analysis"}
         >
@@ -1053,24 +1107,41 @@ export function Dashboard() {
                 : result
                   ? businessLabel(result)
                   : nearbyView
-                    ? "Your location and search radius"
+                    ? nearbyLabel + " and search radius"
                     : "India location search"}
             </span>
           </div>
-          <div className="map-region">
+          {selectedMarker && (
+            <div className="map-selected-area">
+              <span
+                className="area-pin-token"
+                data-unranked={
+                  selectedMarker.area.suitability === null || undefined
+                }
+              >
+                {selectedMarker.pin}
+              </span>
+              <p aria-live="polite">{selectedMarker.title}</p>
+            </div>
+          )}
+          <div className="map-region" id="area-map-region">
             <PilotMap
-              key={mapBounds.join(",")}
               bounds={mapBounds}
               areas={result?.areas}
               points={result?.points}
               category={result?.category}
               customerPlaces={result?.business_profile?.customer_places}
               selected={area}
+              markers={mapMarkers}
+              focusTarget={
+                mapFocus && result?.areas.includes(mapFocus.area)
+                  ? mapFocus
+                  : undefined
+              }
               nearby={nearbyView}
               onSelect={setSelected}
               onPhotos={openLocationPhotos}
-              appearance={mapAppearance}
-              onAppearanceChange={setMapAppearance}
+              onSearchPin={busy === null ? selectSearchPin : undefined}
             />
             {busy === "analysis" && (
               <div
@@ -1080,6 +1151,55 @@ export function Dashboard() {
               />
             )}
           </div>
+          <div
+            className="map-resize-handle"
+            role="separator"
+            tabIndex={0}
+            aria-label="Resize map"
+            aria-controls="area-map-region"
+            aria-orientation="horizontal"
+            aria-valuemin={MIN_MAP_HEIGHT}
+            aria-valuemax={MAX_MAP_HEIGHT}
+            aria-valuenow={mapHeight}
+            aria-valuetext={`${mapHeight} pixels high`}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || !event.isPrimary) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              mapDrag.current = {
+                pointer: event.pointerId,
+                y: event.clientY,
+                height: mapHeight,
+              };
+            }}
+            onPointerMove={(event) => {
+              const drag = mapDrag.current;
+              if (drag?.pointer === event.pointerId) {
+                resizeMap(drag.height + event.clientY - drag.y);
+              }
+            }}
+            onLostPointerCapture={() => {
+              mapDrag.current = null;
+            }}
+            onKeyDown={(event) => {
+              if (!Object.hasOwn(MAP_RESIZE_KEYS, event.key)) return;
+              event.preventDefault();
+              resizeMap(
+                mapHeight +
+                  MAP_RESIZE_KEYS[event.key as keyof typeof MAP_RESIZE_KEYS],
+              );
+            }}
+          >
+            <GripHorizontal size={18} aria-hidden="true" />
+            Drag to resize
+          </div>
+          {selectedMarker && (
+            <a
+              href="#shortlist-heading"
+              className="text-button map-shortlist-link"
+            >
+              Go to shortlist <ArrowDown size={14} aria-hidden="true" />
+            </a>
+          )}
           {result && (
             <div className="legend" aria-label="Map legend">
               <span>
@@ -1116,14 +1236,40 @@ export function Dashboard() {
           )}
         </section>
 
+        {result && (
+          <header className="analysis-summary">
+            <div>
+              <h2 id="results-heading" tabIndex={-1}>
+                Areas to check
+              </h2>
+              <p>
+                {locationLabel(result.location)} · {businessLabel(result)}
+              </p>
+            </div>
+            <span>{rankedCount} ranked</span>
+          </header>
+        )}
         <section className="results panel" aria-labelledby="results-heading">
-          <div className="panel-heading">
-            <h2 id="results-heading" tabIndex={-1}>
-              Areas to check
-            </h2>
-            {result && <span>{rankedCount} ranked</span>}
-          </div>
-          <p className="empty-result result-status" role="status">
+          {!result && (
+            <div className="panel-heading">
+              <h2 id="results-heading" tabIndex={-1}>
+                <MapPinned size={19} aria-hidden="true" /> Areas to check
+              </h2>
+            </div>
+          )}
+          {result?.source && (
+            <p className="empty-result results-source-date">
+              Dataset dated {evidenceDate(result.source.dataset_timestamp)}
+            </p>
+          )}
+          <p
+            className={
+              result?.status === "complete"
+                ? "sr-only"
+                : "empty-result result-status"
+            }
+            role="status"
+          >
             {resultMessage}
           </p>
           {busy === "analysis" && !result && (
@@ -1134,10 +1280,14 @@ export function Dashboard() {
             </div>
           )}
           {!result && busy !== "analysis" && (
-            <p className="empty-result">
-              Fill in a business idea or choose a preset, then search for a
-              place or find areas near you.
-            </p>
+            <div className="scouting-empty">
+              <MapPinned size={32} aria-hidden="true" />
+              <strong>Run an analysis to see areas to check.</strong>
+              <p className="empty-result">
+                Choose a location and business category to explore the local
+                evidence.
+              </p>
+            </div>
           )}
           {result && (
             <div className="result-content">
@@ -1146,34 +1296,63 @@ export function Dashboard() {
                   <p className="empty-result">{PARTIAL_COVERAGE_NOTE}</p>
                 )}
               {!!displayCells?.length && (
-                <ul className="area-list">
-                  {displayCells?.map((cell) => (
-                    <li key={cell.id}>
-                      <button
-                        type="button"
-                        aria-pressed={selected === cell.id}
-                        onClick={() => setSelected(cell.id)}
-                      >
-                        <MapPin aria-hidden="true" size={16} />
-                        <span>
-                          {cell.landmark ? (
-                            <>
-                              Near {cell.landmark}
-                              <small>{cell.name}</small>
-                            </>
-                          ) : (
-                            cell.name
-                          )}
-                          {cell.distance_m != null && (
-                            <small>{distanceLabel(cell.distance_m)} away</small>
-                          )}
-                        </span>
-                        <strong>{cell.suitability ?? "Unranked"}</strong>
-                        <ChevronRight aria-hidden="true" size={15} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <div className="analysis-shortlist-heading">
+                    <h3 id="shortlist-heading" tabIndex={-1}>
+                      {rankedCount > 0 ? "Shortlist" : "Areas to review"}
+                    </h3>
+                    <p>
+                      {rankedCount > 0
+                        ? "Match the pin numbers to the map. Higher scores help prioritize a visit."
+                        : "Pins marked U show unranked areas you can still inspect."}
+                    </p>
+                  </div>
+                  <ul className="area-list analysis-area-list">
+                    {displayCells?.map((cell) => {
+                      const marker = markerIndex.get(cell.id);
+                      if (!marker) return null;
+                      return (
+                        <li key={cell.id}>
+                          <button
+                            type="button"
+                            data-testid={"result-area-" + cell.id}
+                            aria-pressed={selected === cell.id}
+                            onClick={() => setSelected(cell.id)}
+                          >
+                            <span
+                              className="area-pin-token"
+                              data-unranked={
+                                cell.suitability === null || undefined
+                              }
+                              aria-label={"Map pin " + marker.pin}
+                            >
+                              {marker.pin}
+                            </span>
+                            <span className="analysis-area-title">
+                              {marker.title}
+                              {cell.distance_m != null && (
+                                <small>
+                                  {distanceLabel(cell.distance_m)} away
+                                </small>
+                              )}
+                            </span>
+                            <strong className="analysis-area-score">
+                              {cell.suitability === null ? (
+                                "Unranked"
+                              ) : (
+                                <>
+                                  {cell.suitability}
+                                  <small>out of 100</small>
+                                </>
+                              )}
+                            </strong>
+                            <ChevronRight aria-hidden="true" size={15} />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
               {!!result.source && result.areas.length > previewCells.length && (
                 <button
@@ -1189,10 +1368,13 @@ export function Dashboard() {
                   <ArrowDown size={14} />
                 </button>
               )}
-              {area && (
+              {area && selectedMarker && (
                 <Evidence
-                  area={area}
+                  key={area.id}
+                  marker={selectedMarker}
+                  analysis={result}
                   points={pointIndex}
+                  onShowMap={() => showAreaOnMap(area)}
                   onPhotos={(opener) =>
                     openLocationPhotos(
                       {
@@ -1214,18 +1396,6 @@ export function Dashboard() {
           )}
         </section>
       </div>
-
-      {result?.analysis_id && (
-        <EvidenceQuestions analysisId={result.analysis_id} area={area} />
-      )}
-
-      {result?.analysis_id && (
-        <PropertyListings
-          key={result.analysis_id}
-          analysisId={result.analysis_id}
-          center={result.location.center}
-        />
-      )}
 
       {result && checkArea && visitKey && (
         <section
@@ -1280,25 +1450,29 @@ export function Dashboard() {
             result.source?.dataset_timestamp
           }
           analysis={result}
-          onSelect={setSelected}
+          markers={markerIndex}
+          onSelect={showAreaOnMap}
           onReviewSource={revealSources}
         />
       )}
 
       <SavedOnSiteChecks records={savedChecks} />
 
-      <details className="data-disclosure" id="evidence-source" ref={sources}>
-        <summary>
-          <span>
-            <Database size={16} aria-hidden="true" /> Data sources
-          </span>
-          {result?.source && (
-            <small>
-              Dataset dated {evidenceDate(result.source.dataset_timestamp)}
-            </small>
-          )}
-        </summary>
-        <div className="data-disclosure-content">
+      <dialog
+        className="evidence-dialog"
+        id="evidence-source"
+        ref={sources}
+        aria-labelledby="evidence-dialog-title"
+      >
+        <header>
+          <h2 id="evidence-dialog-title">About the data</h2>
+          <form method="dialog">
+            <button className="text-button" type="submit">
+              Close
+            </button>
+          </form>
+        </header>
+        <div className="evidence-dialog-content">
           <p>
             Location search data from{" "}
             <a href="https://www.geonames.org/export/">GeoNames</a> and{" "}
@@ -1327,6 +1501,7 @@ export function Dashboard() {
               </p>
               <p>
                 {result.source.sample_size} places in this map-data sample.
+                Dataset dated {evidenceDate(result.source.dataset_timestamp)}.
                 Retrieved {evidenceDate(result.source.retrieved_at)}. Scoring
                 version {result.version}.
               </p>
@@ -1339,7 +1514,7 @@ export function Dashboard() {
             <p>Run an analysis to see its sources and dates.</p>
           )}
         </div>
-      </details>
+      </dialog>
     </main>
   );
 
@@ -1355,7 +1530,7 @@ export function Dashboard() {
           completedAt={completed.completedAt}
           selectedArea={area}
           siteVisit={reportVisit}
-          shortlist={shortlist}
+          shortlist={rankedAreas.slice(0, 6)}
           rankedCount={rankedCount}
           points={pointIndex}
           onBack={() => {

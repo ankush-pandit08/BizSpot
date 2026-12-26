@@ -3,24 +3,23 @@ import type { MapBounds, Position } from "./pilot";
 const METRES_PER_DEGREE = 111_195;
 export const DEFAULT_RADIUS_KM = 3;
 export const RADIUS_OPTIONS = [1, 2, 3, 4, 5];
+export const MAX_DEVICE_ACCURACY_M = 1_000;
 
 export type NearbySearch = {
   latitude: number;
   longitude: number;
-  accuracy_m: number;
+  accuracy_m?: number;
   radius_km: number;
 };
 
-export type DeviceLocation = Omit<NearbySearch, "radius_km"> & {
-  capturedAt: number;
-};
+export type NearbyCenter = Omit<NearbySearch, "radius_km">;
+export type DeviceLocation = NearbyCenter & { accuracy_m: number };
 
-export function getDeviceLocation(
-  recent?: DeviceLocation | null,
-): Promise<DeviceLocation> {
-  if (recent && Date.now() - recent.capturedAt <= 120_000) {
-    return Promise.resolve(recent);
-  }
+export function isIndiaSearchCenter(latitude: number, longitude: number) {
+  return latitude >= 6 && latitude <= 38 && longitude >= 67 && longitude <= 99;
+}
+
+export function getDeviceLocation(): Promise<DeviceLocation> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(
@@ -31,12 +30,24 @@ export function getDeviceLocation(
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      ({ coords, timestamp }) => {
+      ({ coords }) => {
         const { latitude, longitude, accuracy } = coords;
-        if (latitude < 6 || latitude > 38 || longitude < 67 || longitude > 99) {
+        if (!isIndiaSearchCenter(latitude, longitude)) {
           reject(
             new Error(
               "Nearby search covers India. Search for an Indian place to continue.",
+            ),
+          );
+          return;
+        }
+        if (
+          !Number.isFinite(accuracy) ||
+          accuracy < 0 ||
+          accuracy > MAX_DEVICE_ACCURACY_M
+        ) {
+          reject(
+            new Error(
+              "Your device returned an approximate location. Try again, search for a place, or choose a point on the map.",
             ),
           );
           return;
@@ -45,7 +56,6 @@ export function getDeviceLocation(
           latitude,
           longitude,
           accuracy_m: Math.ceil(accuracy),
-          capturedAt: timestamp,
         });
       },
       (error) =>

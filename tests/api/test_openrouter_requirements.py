@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from bizspot import main
-from bizspot.groq_requirements import PLAN_SCHEMA, extract_with_groq
+from bizspot.openrouter_requirements import PLAN_SCHEMA, extract_with_openrouter
 
 PLAN = "In Pune I want a coffeehouse for students. I have 8 lakhs to get started and 27k a month for the lease."
 
@@ -33,12 +33,12 @@ def _completion(result):
 
 def _call_api(monkeypatch, responder, text=PLAN, *, configured=True):
     if configured:
-        monkeypatch.setenv("GROQ_API_KEY", "gsk_test_fixture")
+        monkeypatch.setenv("OPENROUTER_API_KEY", "openrouter-test-fixture")
     else:
-        monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    monkeypatch.delenv("GROQ_MODEL", raising=False)
-    provider = partial(extract_with_groq, transport=httpx.MockTransport(responder))
-    monkeypatch.setattr(main, "extract_with_groq", provider)
+        monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    provider = partial(extract_with_openrouter, transport=httpx.MockTransport(responder))
+    monkeypatch.setattr(main, "extract_with_openrouter", provider)
 
     async def request():
         async with httpx.AsyncClient(
@@ -51,21 +51,22 @@ def _call_api(monkeypatch, responder, text=PLAN, *, configured=True):
     return asyncio.run(request())
 
 
-def test_groq_populates_filters_and_resolves_a_mentioned_place(monkeypatch):
+def test_openrouter_populates_filters_and_resolves_a_mentioned_place(monkeypatch):
     def respond(request):
-        assert request.url == "https://api.groq.com/openai/v1/chat/completions"
-        assert request.headers["Authorization"] == "Bearer gsk_test_fixture"
+        assert request.url == "https://openrouter.ai/api/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer openrouter-test-fixture"
         assert request.extensions["timeout"]["read"] == 12
         sent = json.loads(request.content)
         assert sent["messages"][-1] == {"role": "user", "content": PLAN}
         assert sent["model"] == "openai/gpt-oss-20b"
+        assert sent["provider"] == {"require_parameters": True, "ignore": ["groq"]}
         schema = sent["response_format"]["json_schema"]
         assert schema["strict"] is True
         assert "location_id" not in schema["schema"]["properties"]
         return _completion(_plan())
 
     answer = _call_api(monkeypatch, respond)
-    assert answer["method"] == "groq"
+    assert answer["method"] == "openrouter"
     assert answer["location"]["id"] == 1259229
     assert answer["requirements"] == {
         key: value
@@ -87,9 +88,9 @@ def test_groq_populates_filters_and_resolves_a_mentioned_place(monkeypatch):
         ),
     ],
 )
-def test_groq_does_not_select_unmentioned_or_ambiguous_places(monkeypatch, city, text):
+def test_openrouter_does_not_select_unmentioned_or_ambiguous_places(monkeypatch, city, text):
     answer = _call_api(monkeypatch, lambda _: _completion(_plan(city=city)), text)
-    assert answer["method"] == "groq"
+    assert answer["method"] == "openrouter"
     assert answer["location"] is None
     assert answer["requirements"]["city"] is None
     assert answer["unresolved_location"] is True
@@ -100,12 +101,13 @@ def test_groq_does_not_select_unmentioned_or_ambiguous_places(monkeypatch, city,
     "result",
     [
         httpx.Response(429),
+        httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": []}]}),
         _completion(_plan(monthly_rent_inr="27000")),
         _completion(_plan(location_id=123)),
         _completion({"city": "Pune"}),
     ],
 )
-def test_groq_failure_or_invalid_filters_use_local_rules(monkeypatch, result):
+def test_openrouter_failure_or_invalid_filters_use_local_rules(monkeypatch, result):
     answer = _call_api(monkeypatch, lambda _: result, "A café in Pune with rent of ₹30000.")
     assert answer["method"] == "local_rules"
     assert answer["location"]["id"] == 1259229
@@ -113,15 +115,17 @@ def test_groq_failure_or_invalid_filters_use_local_rules(monkeypatch, result):
 
 
 def test_missing_key_does_not_send_the_plan_outside_bizspot(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "unused-legacy-fixture")
+
     def respond(request):
-        pytest.fail("Groq request attempted without a configured key")
+        pytest.fail("OpenRouter request attempted without a configured key")
 
     answer = _call_api(monkeypatch, respond, "I want to open a café near me.", configured=False)
     assert answer["method"] == "local_rules"
     assert answer["unresolved_location"] is False
 
 
-def test_groq_extracts_locations_and_custom_comparable_tags(monkeypatch):
+def test_openrouter_extracts_locations_and_custom_comparable_tags(monkeypatch):
     note = "A hair salon for shoppers near a market in Pune with monthly rent of 27000."
     profile = {
         "name": "Hair salon",
@@ -131,13 +135,13 @@ def test_groq_extracts_locations_and_custom_comparable_tags(monkeypatch):
     answer = _call_api(
         monkeypatch, lambda _: _completion(_plan(category=None, business_profile=profile)), note
     )
-    assert answer["method"] == "groq"
+    assert answer["method"] == "openrouter"
     assert answer["business_profile"] == profile
     assert answer["location"]["id"] == 1259229
     assert answer["requirements"]["category"] is None
 
 
-def test_groq_normalizes_a_known_bicycle_shop_alias(monkeypatch):
+def test_openrouter_normalizes_a_known_bicycle_shop_alias(monkeypatch):
     profile = {
         "name": "Bicycle shop",
         "competitor_tags": [{"key": "shop", "value": "cycle_shop"}],

@@ -27,19 +27,21 @@ The optional environment variables are listed in [.env.example](.env.example). S
 
 ## Fill filters from a business plan
 
-Enter your plan and choose **Fill filters from plan**. With Groq connected, BizSpot extracts the business type, location, investment, monthly rent, customers, property size, parking and accessibility. For a custom business such as a bakery, gym or hair salon, review the proposed comparable businesses and choose the nearby places that may bring customers. Review the editable fields before choosing **Run analysis**. Unresolved or shared place names can be selected in the location search.
+The dashboard supports cafés, pharmacies, and grocery stores. Choose a category on the home page or in the dashboard. For one of those businesses, you can also enter a plan and choose **Fill filters from plan**. With OpenRouter connected, BizSpot extracts the category, location, investment, monthly rent, customers, property size, parking and accessibility. Review the editable fields before choosing **Run analysis**. Unresolved or shared place names can be selected in the location search.
 
-Set `GROQ_API_KEY` in the API process environment. To enter it with a masked PowerShell prompt, run this before starting Uvicorn in the same terminal.
+Expose `OPENROUTER_API_KEY` to the API process from your secret store. If you are entering the key locally instead, run this masked PowerShell prompt before starting Uvicorn in the same terminal.
 
 ```powershell
-$env:GROQ_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "Groq API key" -AsSecureString)).Password
+$env:OPENROUTER_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "OpenRouter API key" -AsSecureString)).Password
 ```
 
-Groq receives the plan when autofill is requested. Keep the key in the API environment. The default model is `openai/gpt-oss-20b` on Groq. An optional `GROQ_MODEL` override must support strict structured outputs. The form uses local extraction when the key is unset or Groq is unavailable. Common business ideas can still be matched from their names. [Groq setup](https://console.groq.com/docs/quickstart) · [Structured outputs](https://console.groq.com/docs/structured-outputs)
+OpenRouter receives the plan when autofill is requested. Keep the key in the API environment. The default model is `openai/gpt-oss-20b` on OpenRouter. An optional `OPENROUTER_MODEL` override must support strict structured outputs. The form uses local extraction when the key is unset or OpenRouter is unavailable. Common business ideas can still be matched from their names. [OpenRouter setup](https://openrouter.ai/docs/quickstart) · [Structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)
 
 ## Explore the map
 
-Switch **Map view** between Overview, Ranked areas, Competitors, Customer places, and Public transit. Use **Map appearance** for Streets, Satellite, Terrain, or Evidence only. Switch appearances to keep the current evidence view and analysis. The grid stays visible while background imagery loads. Competitor, customer-place, and transit views keep a lighter grid so you can still select an area. Custom businesses use bounded OpenStreetMap evidence for the selected criteria. Live map evidence has dated custom snapshots as a fallback in supported places. Rank appears only where recent mapped competitors and potential customer locations support it.
+Switch **Map view** between Overview, Ranked areas, Competitors, Customer places, and Public transit. The street map shows the India overview and any analysis grid while tiles load. Drag the handle below the map to change its height, or focus the handle and use the up and down arrow keys. Competitor, customer-place, and transit views keep a lighter grid so you can still select an area. Custom businesses use bounded OpenStreetMap evidence for the selected criteria. Live map evidence has dated custom snapshots as a fallback in supported places. Rank appears only where recent mapped competitors and potential customer locations support it.
+
+Turn on **3D view** to tilt and rotate the map. In Overview and Ranked areas, taller blocks represent higher suitability scores.
 
 Progress and retry messages appear next to the action you used. After analysis, press Tab from **Run analysis** to **Go to area results**. Enter moves focus to **Areas to check**, and the next Tab reaches the first available area. If mapped places are available but the evidence is too sparse to score, select an unranked area to see what is missing.
 
@@ -49,7 +51,7 @@ The results open on the full search area with the highest-ranked area highlighte
 
 Choose **Nearby photos** for an area or **View nearby photos** from a map marker. To choose a spot yourself, select **Pick a photo spot**. Click or tap the map, or pan with the arrow keys and press Enter to use the crosshair. **Use map center** also opens the spot under the crosshair. Escape cancels picking or closes the viewer and returns focus to its opener.
 
-Where KartaView has public imagery, browse photos and zoom in. Focus a zoomed photo to pan with the arrow keys, or drag it with the mouse. Capture dates and distance from the selected spot appear when available. **Open Google Street View** opens a 360° viewer in Google Maps if the spot is covered. The appearance and photo features need no API key.
+Where KartaView has public imagery, browse photos and zoom in. Focus a zoomed photo to pan with the arrow keys, or drag it with the mouse. Capture dates and distance from the selected spot appear when available. **Open Google Street View** opens a 360° viewer in Google Maps if the spot is covered. The street map and photo features need no API key.
 
 ## Choose an Indian location
 
@@ -59,11 +61,11 @@ The dashboard starts with a map of India. Start typing a city, town or village a
 
 When your plan leaves the place blank, **Fill filters from plan** asks for browser location permission and selects **My location**. You can also choose **Use my location** directly. Select a business category and choose **Find areas near me** to run the search. A place chosen in the search box stays selected when the plan leaves it blank. Browser location works on HTTPS and localhost. The search uses a 3 km straight-line radius by default, adjustable from 1 to 5 km. When saved map data covers only part of the radius, the dashboard labels partial coverage and leaves unsupported areas unranked. Choosing a city, town or village runs the named-place analysis.
 
-The blue marker shows your location and the dashed circle shows the radius. Results show approximate distance and rank areas only when recent local evidence supports a score. If permission is blocked or the device position is too approximate for the selected radius, search for a place manually. Unclear place names from the plan need confirmation before an automatic nearby search.
+The blue marker shows your device reading and the dashed outer circle shows the search radius. Analysis uses the position shown on the map until you refresh or change it. If the device reading is off, unavailable, or has estimated accuracy worse than 1 km, search for a place or use **Choose a point** on the map. Click or tap a point, or pan to it and select **Search from map center**. Results show approximate distance and rank areas only when recent local evidence supports a score. Unclear place names from the plan need confirmation before an automatic nearby search.
 
 ## Submit and review a commercial property
 
-Run a location analysis, open **Commercial properties**, and choose **Submit a property for review**. Enter the exact unit address and PIN code, coordinates, asking rent, size, availability, and a public HTTPS evidence link. A deposit, photo link and business contact are optional. Share a contact only with permission. Pending submissions stay private while an operator checks the source.
+Use the [property listings API](docs/API.md) to submit a unit with its exact address and PIN code, coordinates, asking rent, size, availability, and a public HTTPS evidence link. A deposit, photo link and business contact are optional. Share a contact only with permission. Pending submissions stay private while an operator checks the source.
 
 Run the operator commands from the same directory used to launch the API. The default SQLite file is `.bizspot/properties.sqlite3`. Set `BIZSPOT_PROPERTY_DB` to an absolute path if the API and operator use different working directories.
 
@@ -74,7 +76,7 @@ $submissionId = 'paste-the-submission-id'
 & ./.venv/Scripts/python.exe -m bizspot.property_listings verify $submissionId --note "Confirmed the unit, vacancy, asking rent, and sharing permission"
 ```
 
-Use `reject` on insufficient evidence and `withdraw` when a previously reviewed listing is no longer eligible. Both actions require a note. **Refresh listings** shows available units within the current search that were reviewed within the last 30 days.
+Use `reject` on insufficient evidence and `withdraw` when a previously reviewed listing is no longer eligible. Both actions require a note. The listings search API returns available units within the current search that were reviewed within the last 30 days.
 
 ## Staff access and browser moderation
 
@@ -193,9 +195,7 @@ Run an analysis and choose **Compare areas**. Select two cells to compare their 
 
 ## Ask about an analysis
 
-After running an analysis, open **Ask about this analysis** below the map. Use a suggested question to review the selected area's score or compare it with a ranked area. To compare specific areas, enter their grid IDs, such as `Compare B2 and C5`. Answers show the map data date and link to relevant OpenStreetMap records when available.
-
-Suggested questions and common typed questions work locally. Groq can interpret other phrasings when configured. If an analysis reference expires, run the analysis again.
+The [analysis questions API](docs/API.md) accepts a current analysis reference and returns answers with the map data date and relevant OpenStreetMap records. Common questions work locally, and OpenRouter can interpret other phrasings when configured. If an analysis reference expires, run the analysis again.
 
 ## Save a location report
 
@@ -221,4 +221,4 @@ Run `python -m bizspot.refresh_region` with a PBF, its publisher checksum and bo
 
 ## What the scores use
 
-Requirement extraction uses Groq when configured and falls back to local rules. Review the proposed filters before analysis. Scores use nearby mapped institutions, similar businesses and public transit. Areas with too little recent data stay unranked. Scores help shortlist areas for a visit. Foot traffic and rents require local verification. Investment, rents and property preferences are collected for review. Reviewed property submissions can include asking rent and supporting evidence. Contracted rents still require separate confirmation. The preview is available while the current analysis is open. See [current progress](docs/PROGRESS.md), [data sources](docs/DATA_SOURCES.md), and [scoring](docs/SCORING.md).
+Requirement extraction uses OpenRouter when configured and falls back to local rules. Review the proposed filters before analysis. Scores use nearby mapped institutions, similar businesses and public transit. Areas with too little recent data stay unranked. Scores help shortlist areas for a visit. Foot traffic and rents require local verification. Investment, rents and property preferences are collected for review. Reviewed property submissions can include asking rent and supporting evidence. Contracted rents still require separate confirmation. The preview is available while the current analysis is open. See [current progress](docs/PROGRESS.md), [data sources](docs/DATA_SOURCES.md), and [scoring](docs/SCORING.md).

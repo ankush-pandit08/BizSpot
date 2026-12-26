@@ -93,7 +93,7 @@ class Extraction(BaseModel):
     business_profile: BusinessProfile | None = None
     location: Location | None
     unresolved_location: bool = False
-    method: Literal["groq", "local_rules"] = "local_rules"
+    method: Literal["openrouter", "local_rules"] = "local_rules"
 
 
 class Poi(BaseModel):

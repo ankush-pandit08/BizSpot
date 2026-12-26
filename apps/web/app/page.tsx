@@ -1,85 +1,152 @@
 import Link from "next/link";
-import { INDIA_BOUNDS } from "@/lib/pilot";
-import { ArrowRight, MapPinned, ShieldCheck } from "lucide-react";
-import { PilotMap } from "@/components/pilot-map";
-import { StartForm } from "@/components/start-form";
+import type { Category } from "@/lib/pilot";
+import {
+  ArrowDown,
+  ArrowRight,
+  Coffee,
+  Pill,
+  ShieldCheck,
+  ShoppingBasket,
+} from "lucide-react";
+import { NeighborhoodArt } from "@/components/neighborhood-art";
+
+const featuredBusinesses = [
+  {
+    category: "cafe",
+    label: "Cafés",
+    detail: "Look near colleges, offices, and other cafés.",
+    Icon: Coffee,
+  },
+  {
+    category: "pharmacy",
+    label: "Pharmacies",
+    detail: "Look near clinics, hospitals, and other pharmacies.",
+    Icon: Pill,
+  },
+  {
+    category: "grocery",
+    label: "Grocery stores",
+    detail: "Look near schools, local shops, and other grocers.",
+    Icon: ShoppingBasket,
+  },
+] satisfies {
+  category: Category;
+  label: string;
+  detail: string;
+  Icon: typeof Coffee;
+}[];
 
 export default function Home() {
   return (
-    <main id="main" className="landing">
-      <section className="hero shell" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <h1 id="hero-title">Find where your business belongs.</h1>
+    <>
+      <main id="main">
+        <section
+          className="scouting-hero landing-scouting shell"
+          aria-labelledby="hero-title"
+        >
+          <div className="scouting-copy">
+            <h1 id="hero-title">Find where to open your next shop.</h1>
+            <p>
+              Compare areas across India for a café, pharmacy, or grocery store.
+              See what’s nearby before you visit.
+            </p>
+            <div className="landing-actions">
+              <a href="#business-types" className="button">
+                Choose a business <ArrowRight size={18} aria-hidden="true" />
+              </a>
+              <a href="#method" className="featured-business-guide">
+                How it works <ArrowDown size={15} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+          <NeighborhoodArt />
+        </section>
+        <section
+          id="business-types"
+          className="shell landing-businesses"
+          aria-labelledby="business-types-title"
+        >
+          <h2 id="business-types-title">What are you opening?</h2>
+          <p>Choose one of the three businesses BizSpot supports today.</p>
+          <ul className="featured-businesses" aria-label="Supported businesses">
+            {featuredBusinesses.map(({ category, label, detail, Icon }) => (
+              <li key={category}>
+                <Link href={`/discover?category=${category}#search-setup`}>
+                  <span className="featured-business-icon">
+                    <Icon size={21} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong>{label}</strong>
+                    <small>{detail}</small>
+                  </span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section
+          id="method"
+          className="method shell"
+          aria-labelledby="method-title"
+        >
+          <h2 id="method-title">How it works</h2>
+          <div className="steps">
+            <article>
+              <span aria-hidden="true">1</span>
+              <div>
+                <h3>Pick an area to search</h3>
+                <p>
+                  Select your business, then search for a town, use your
+                  location, or pick a point on the map.
+                </p>
+              </div>
+            </article>
+            <article>
+              <span aria-hidden="true">2</span>
+              <div>
+                <h3>Compare nearby areas</h3>
+                <p>
+                  Run the analysis to see nearby competitors, places that
+                  attract customers, and transport links.
+                </p>
+              </div>
+            </article>
+            <article>
+              <span aria-hidden="true">3</span>
+              <div>
+                <h3>Decide where to visit</h3>
+                <p>
+                  Open a result on the map to see why it scored well and what to
+                  check in person.
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+        <section id="data" className="shell trust landing-trust">
+          <ShieldCheck size={32} aria-hidden="true" />
+          <h2>See what supports each score</h2>
           <p>
-            Search across India. See where mapped customer anchors, competitors,
-            and transit support a closer look.
+            Results show where the data came from, how recent it is, and what it
+            covers. Areas with too little recent data stay unranked.{" "}
+            <Link href="/about#about-ranking">
+              See how locations are ranked
+            </Link>
           </p>
-          <StartForm />
-        </div>
-        <div className="preview">
-          <PilotMap preview bounds={INDIA_BOUNDS} label="India map preview" />
-          <span className="map-caption">
-            <MapPinned size={16} /> Map preview · India
-          </span>
-        </div>
-      </section>
-      <section
-        id="method"
-        className="method shell"
-        aria-label="How BizSpot works"
-      >
-        <div className="steps">
-          <article>
-            <span aria-hidden="true">1</span>
-            <div>
-              <h2>Describe your business</h2>
-              <p>
-                Tell us what you’ll sell, who you want to serve, and where
-                you’re looking.
-              </p>
-            </div>
-          </article>
-          <article>
-            <span aria-hidden="true">2</span>
-            <div>
-              <h2>Explore the map</h2>
-              <p>
-                See nearby businesses, customer anchors, transit, and data gaps.
-              </p>
-            </div>
-          </article>
-          <article>
-            <span aria-hidden="true">3</span>
-            <div>
-              <h2>Inspect the evidence</h2>
-              <p>
-                Open a map cell to see what supports its score before an On-Site
-                Check.
-              </p>
-            </div>
-          </article>
-        </div>
-        <div id="data" className="trust">
-          <ShieldCheck size={35} aria-hidden="true" />
-          <h2>See the evidence behind each score.</h2>
-          <p>
-            The pilot uses OpenStreetMap data and shows the source, date and
-            coverage. When local evidence is too sparse, the area stays
-            unranked.
-          </p>
-        </div>
-      </section>
+        </section>
+      </main>
       <footer className="landing-footer">
         <div className="shell footer-inner">
           <div>
             <h2>Ready to explore a location?</h2>
-            <p>Start with your own business idea.</p>
+            <p>Start with a café, pharmacy, or grocery store.</p>
           </div>
-          <Link href="/discover" className="button">
-            Open dashboard <ArrowRight size={18} />
+          <Link href="#business-types" className="button">
+            Choose a business <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </div>
       </footer>
-    </main>
+    </>
   );
 }

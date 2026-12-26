@@ -3,6 +3,7 @@
 import { ArrowUpRight, GitCompareArrows } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { PRIORITIES, rankScenario, type Priority } from "@/lib/decision-lab";
+import type { AreaMarker } from "@/lib/area-presentation";
 import { businessLabel, type Analysis, type Area } from "@/lib/pilot";
 
 function factorScore(area: Area, key: string) {
@@ -12,11 +13,13 @@ function factorScore(area: Area, key: string) {
 
 export function DecisionLab({
   analysis,
+  markers,
   onSelect,
   onReviewSource,
 }: {
   analysis: Analysis;
-  onSelect: (id: string) => void;
+  markers: ReadonlyMap<string, AreaMarker>;
+  onSelect: (area: Area) => void;
   onReviewSource: () => void;
 }) {
   const [firstId, setFirstId] = useState(analysis.areas[0]?.id);
@@ -40,6 +43,11 @@ export function DecisionLab({
   const right = second;
   const source = analysis.source;
   const scenarioActive = priority !== "baseline";
+
+  function label(id: string) {
+    const marker = markers.get(id);
+    return marker ? "Pin " + marker.pin + " · " + marker.title : "Area " + id;
+  }
 
   function rankEntry(area: Area, comparison = scenario) {
     return comparison.find((entry) => entry.id === area.id);
@@ -118,12 +126,12 @@ export function DecisionLab({
       </div>
       <div className="decision-lab-content">
         <p>
-          Compare two grid cells and see how giving one factor more weight
-          changes the ranking.
+          Compare two areas and see how giving one factor more weight changes
+          the ranking.
         </p>
         <div className="decision-controls">
           <label>
-            First grid cell
+            First area
             <select
               value={left.id}
               onChange={(event) => setFirstId(event.target.value)}
@@ -134,14 +142,14 @@ export function DecisionLab({
                   value={area.id}
                   disabled={area.id === right.id}
                 >
-                  {area.name}
+                  {label(area.id)}
                   {area.suitability === null ? " (unranked)" : ""}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Second grid cell
+            Second area
             <select
               value={right.id}
               onChange={(event) => setSecondId(event.target.value)}
@@ -152,7 +160,7 @@ export function DecisionLab({
                   value={area.id}
                   disabled={area.id === left.id}
                 >
-                  {area.name}
+                  {label(area.id)}
                   {area.suitability === null ? " (unranked)" : ""}
                 </option>
               ))}
@@ -176,23 +184,36 @@ export function DecisionLab({
         </div>
         <p className="decision-note">
           {baseline.length === 0
-            ? "Scenario ranking needs at least one ranked cell."
-            : "Scenarios use the current evidence and keep unranked cells unranked. The map shows baseline scores."}{" "}
+            ? "Scenario ranking needs at least one ranked area."
+            : "Scenarios use the current evidence and keep unranked areas unranked. The map shows baseline scores."}{" "}
           {source && (
-            <a href="#evidence-source" onClick={onReviewSource}>
+            <button
+              className="text-button"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={onReviewSource}
+            >
               Review the source and date.
-            </a>
+            </button>
           )}
         </p>
         <table className="decision-table">
-          <caption className="sr-only">Grid cell comparison</caption>
+          <caption className="sr-only">Area comparison</caption>
           <thead>
             <tr>
               <th scope="col">Measure</th>
               {[left, right].map((area) => (
                 <th key={area.id} scope="col">
-                  <a href="#suitability-map" onClick={() => onSelect(area.id)}>
-                    {area.name} <ArrowUpRight size={13} aria-hidden="true" />
+                  <a
+                    href="#suitability-map"
+                    data-testid={"compare-map-" + area.id}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onSelect(area);
+                    }}
+                  >
+                    {label(area.id)}{" "}
+                    <ArrowUpRight size={13} aria-hidden="true" />
                     <span className="sr-only"> on the map</span>
                   </a>
                 </th>
@@ -211,12 +232,21 @@ export function DecisionLab({
         </table>
         {scenarioActive && scenario.length > 0 && (
           <div className="scenario-leaders">
-            <h3>Top cells with these weights</h3>
+            <h3>Top areas with these weights</h3>
             <ol>
               {scenario.slice(0, 3).map((entry) => (
                 <li key={entry.id}>
-                  <a href="#suitability-map" onClick={() => onSelect(entry.id)}>
-                    {entry.name} · {entry.score} / 100
+                  <a
+                    href="#suitability-map"
+                    onClick={(event) => {
+                      const area = markers.get(entry.id)?.area;
+                      if (area) {
+                        event.preventDefault();
+                        onSelect(area);
+                      }
+                    }}
+                  >
+                    {label(entry.id)} · {entry.score} / 100
                   </a>
                 </li>
               ))}

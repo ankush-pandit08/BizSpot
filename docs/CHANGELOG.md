@@ -8,7 +8,7 @@
 
 - Added permission-based nearby analysis, a current-location marker, and selectable 1–5 km search radii. Candidate areas show their distance and retain the recent-evidence requirement.
 
-- Added optional Groq-assisted business-plan autofill. The form stays editable, and local parsing remains available when Groq cannot respond.
+- Added optional OpenRouter-assisted business-plan autofill. The form stays editable, and local parsing remains available when OpenRouter cannot respond.
 
 - Expanded offline location search from 7,321 to 549,061 GeoNames places. Added district labels and qualifiers to distinguish shared locality names while preserving GeoNames IDs.
 

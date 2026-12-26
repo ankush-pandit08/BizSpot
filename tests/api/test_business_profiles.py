@@ -104,7 +104,7 @@ def test_custom_filters_reject_invalid_tags_and_keep_preset_snapshots_separate(
     monkeypatch.setenv("BIZSPOT_DATA_MODE", "snapshot")
     monkeypatch.setenv("BIZSPOT_CUSTOM_SNAPSHOT_DIR", str(tmp_path))
     monkeypatch.setattr(main, "provider", OverpassProvider())
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
     async def request():
         async with httpx.AsyncClient(

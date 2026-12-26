@@ -1,14 +1,28 @@
 "use client";
 
-import { Camera, Crosshair, Layers, MapPinOff, Maximize } from "lucide-react";
+import {
+  Box,
+  Camera,
+  ChevronDown,
+  Crosshair,
+  MapPin,
+  MapPinOff,
+  Maximize,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { preconnect } from "react-dom";
 import type {
   FeatureCollection,
   LineString,
   Point as GeoPoint,
   Polygon,
 } from "geojson";
-import type { GeoJSONSource, Map as MapInstance } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  Map as MapInstance,
+} from "maplibre-gl";
 import {
   INDIA_BOUNDS,
   PRESET_CUSTOMER_PLACES,
@@ -17,17 +31,17 @@ import {
   type MapBounds,
   type Area,
   type Point,
+  type Position,
 } from "@/lib/pilot";
 
 import { radiusRing, type NearbySearch } from "@/lib/nearby";
 import {
-  APPEARANCES,
-  BASEMAP_IDS,
-  BASEMAPS,
   OSM_ATTRIBUTION,
-  type Appearance,
-  type RasterAppearance,
+  STREET_BASEMAP,
+  streetTileOrigin,
 } from "@/lib/map-appearance";
+import indiaOverview from "@/lib/india-overview.json";
+import type { AreaMarker } from "@/lib/area-presentation";
 import type { PhotoTarget } from "@/lib/street-photos";
 
 type Props = {
@@ -39,18 +53,36 @@ type Props = {
   category?: AnalysisCategory;
   customerPlaces?: readonly CustomerPlace[];
   selected?: Area;
+  markers?: AreaMarker[];
+  focusTarget?: { area: Area };
   nearby?: NearbySearch;
   onSelect?: (id: string) => void;
   onPhotos?: (target: PhotoTarget, opener: HTMLElement | null) => void;
-  appearance?: Appearance;
-  onAppearanceChange?: (appearance: Appearance) => void;
+  onSearchPin?: (coordinates: Position) => void;
 };
 
 const SEARCH_BOUNDS_OPTIONS = { padding: 35, maxZoom: 13 };
+type PinMode = "photo" | "search";
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 const EMPTY_AREAS: Area[] = [];
 const EMPTY_POINTS: Point[] = [];
 const NO_CUSTOMERS: readonly CustomerPlace[] = [];
+const NO_MARKERS: AreaMarker[] = [];
+const SCORE_COLOR: ExpressionSpecification = [
+  "step",
+  ["to-number", ["get", "score"]],
+  "#84928b",
+  0,
+  "#c96559",
+  35,
+  "#d39759",
+  50,
+  "#e4c477",
+  65,
+  "#9fc797",
+  80,
+  "#398359",
+];
 const MAP_VIEWS = {
   overview: "Overview",
   ranked: "Ranked areas",
@@ -79,54 +111,78 @@ export function PilotMap({
   category,
   customerPlaces,
   selected,
+  markers = NO_MARKERS,
+  focusTarget,
   nearby,
   onSelect,
   onPhotos,
-  appearance = "street",
-  onAppearanceChange,
+  onSearchPin,
 }: Props) {
   const [west, south, east, north] = bounds;
+  const fittedBounds = useRef(bounds);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapInstance | null>(null);
+  const selectedPin = useRef(selected?.id);
   const select = useRef(onSelect);
   const openPhotos = useRef(onPhotos);
-  const pickPhoto = useRef(false);
-  const pickPhotoButton = useRef<HTMLButtonElement>(null);
+  const pinHandler = useRef(onSearchPin);
+  const pinModeRef = useRef<PinMode | null>(null);
+  const pinOpener = useRef<HTMLButtonElement | null>(null);
   const photoControls = useRef<HTMLDivElement>(null);
   const photoInstructions = useId();
+  const mapControlsId = useId();
   const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState(false);
-  const [tileErrors, setTileErrors] = useState<
-    Partial<Record<RasterAppearance, boolean>>
-  >({});
-  const [view, setView] = useState<MapView>("overview");
-  const activeAppearance = useRef(appearance);
-  const [pickingPhotos, setPickingPhotos] = useState(false);
+  const [tileError, setTileError] = useState(false);
+  const [tilesVisible, setTilesVisible] = useState(false);
+  const [viewSelection, setViewSelection] = useState<{
+    areas: Area[];
+    view: MapView;
+    focusTarget?: { area: Area };
+  }>();
+  const view =
+    viewSelection?.areas === areas && viewSelection.focusTarget === focusTarget
+      ? viewSelection.view
+      : "overview";
+  const showAreaPins = view === "overview" || view === "ranked";
+  const [pinMode, setPinMode] = useState<PinMode | null>(null);
+  const [tilted, setTilted] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(true);
 
-  const showPickedPhoto = useCallback(
-    (coordinates: PhotoTarget["coordinates"]) => {
+  if (streetTileOrigin)
+    preconnect(streetTileOrigin, { crossOrigin: "anonymous" });
+
+  const choosePin = useCallback((coordinates: Position) => {
+    if (pinModeRef.current === "photo") {
       openPhotos.current?.(
         { label: "Map pin", coordinates },
-        pickPhotoButton.current,
+        pinOpener.current,
       );
-      // Keep the mode active until the map's other handlers finish the same click.
-      queueMicrotask(() => {
-        pickPhoto.current = false;
-        setPickingPhotos(false);
-      });
-    },
-    [],
-  );
+    }
+    if (pinModeRef.current === "search") {
+      pinHandler.current?.(coordinates);
+      pinOpener.current?.focus({ preventScroll: true });
+    }
+    // Keep the mode active until the map's other handlers finish the same click.
+    queueMicrotask(() => {
+      pinModeRef.current = null;
+      setPinMode(null);
+    });
+  }, []);
 
   function selectMapCenter() {
-    if (!map.current || !pickPhoto.current) return;
+    if (!map.current || !pinModeRef.current) return;
     const { lng, lat } = map.current.getCenter().wrap();
-    showPickedPhoto([lng, lat]);
+    choosePin([lng, lat]);
   }
 
-  useEffect(() => {
-    activeAppearance.current = appearance;
-  }, [appearance]);
+  function togglePin(mode: PinMode, button: HTMLButtonElement) {
+    const next = pinModeRef.current === mode ? null : mode;
+    pinOpener.current = button;
+    pinModeRef.current = next;
+    setPinMode(next);
+  }
+
   const customers =
     customerPlaces ??
     (category && category !== "custom"
@@ -143,24 +199,25 @@ export function PilotMap({
   useEffect(() => {
     select.current = onSelect;
     openPhotos.current = onPhotos;
-  }, [onSelect, onPhotos]);
+    pinHandler.current = onSearchPin;
+  }, [onSelect, onPhotos, onSearchPin]);
 
   useEffect(() => {
-    if (!pickingPhotos) return;
+    if (!pinMode) return;
     const canvas = map.current?.getCanvas();
     canvas?.setAttribute("aria-describedby", photoInstructions);
     canvas?.focus();
     function cancel(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      pickPhoto.current = false;
-      setPickingPhotos(false);
+      pinModeRef.current = null;
+      setPinMode(null);
       if (
         event.target === canvas ||
         (event.target instanceof Node &&
           photoControls.current?.contains(event.target))
       ) {
         event.preventDefault();
-        pickPhotoButton.current?.focus();
+        pinOpener.current?.focus();
       }
     }
     window.addEventListener("keydown", cancel);
@@ -168,7 +225,7 @@ export function PilotMap({
       window.removeEventListener("keydown", cancel);
       canvas?.removeAttribute("aria-describedby");
     };
-  }, [pickingPhotos, photoInstructions]);
+  }, [pinMode, photoInstructions]);
 
   useEffect(() => {
     const element = container.current;
@@ -182,12 +239,14 @@ export function PilotMap({
         setWorkerUrl("/maplibre/worker.mjs");
         const instance = new Map({
           container: element,
-          bounds: [west, south, east, north],
+          bounds: fittedBounds.current,
           fitBoundsOptions: SEARCH_BOUNDS_OPTIONS,
           maxZoom: 17,
           minZoom: 3,
+          renderWorldCopies: false,
           dragRotate: false,
           pitchWithRotate: false,
+          touchPitch: false,
           scrollZoom: !preview,
           attributionControl: {
             compact: false,
@@ -195,25 +254,39 @@ export function PilotMap({
           },
           style: {
             version: 8,
-            sources: BASEMAPS,
+            sources: {
+              street: STREET_BASEMAP,
+              "india-overview": {
+                type: "geojson",
+                data: {
+                  type: "MultiPolygon",
+                  coordinates: indiaOverview.coordinates,
+                },
+                attribution: "India overview: Natural Earth",
+              },
+            },
             layers: [
               {
                 id: "background",
                 type: "background",
-                paint: { "background-color": "#eef1ea" },
+                paint: { "background-color": "#e6eeeb" },
               },
-              ...BASEMAP_IDS.map((id) => ({
-                id,
-                type: "raster" as const,
-                source: id,
-                layout: {
-                  visibility:
-                    id === activeAppearance.current
-                      ? ("visible" as const)
-                      : ("none" as const),
+              {
+                id: "india-overview",
+                source: "india-overview",
+                type: "fill",
+                maxzoom: 8,
+                paint: {
+                  "fill-color": "#cddfcf",
+                  "fill-outline-color": "#9bb7a6",
                 },
-                paint: id === "street" ? { "raster-saturation": -0.3 } : {},
-              })),
+              },
+              {
+                id: "street",
+                type: "raster",
+                source: "street",
+                paint: { "raster-fade-duration": 0, "raster-saturation": -0.3 },
+              },
             ],
           },
         });
@@ -228,18 +301,21 @@ export function PilotMap({
         );
         observer = new ResizeObserver(() => instance.resize());
         observer.observe(element);
+        // Keep the status tied to the first decoded tile, independent of evidence readiness.
+        const stopWatchingTiles = instance.on("sourcedata", (event) => {
+          if (event.sourceId !== "street" || !event.coord) return;
+          setTilesVisible(true);
+          stopWatchingTiles.unsubscribe();
+        });
         instance.on("error", (event) => {
-          if (disposed || !("sourceId" in event)) return;
-          const id = BASEMAP_IDS.find((source) => source === event.sourceId);
-          if (id)
-            setTileErrors((current) =>
-              current[id] ? current : { ...current, [id]: true },
-            );
+          if (!disposed && "sourceId" in event && event.sourceId === "street") {
+            setTileError(true);
+          }
         });
         instance.on("click", (event) => {
-          if (!pickPhoto.current) return;
+          if (!pinModeRef.current) return;
           const { lng, lat } = event.lngLat.wrap();
-          showPickedPhoto([lng, lat]);
+          choosePin([lng, lat]);
         });
         // The evidence style is ready even while raster tiles are loading.
         instance.once("style.load", () => {
@@ -249,24 +325,7 @@ export function PilotMap({
             source: "cells",
             type: "fill",
             paint: {
-              "fill-color": [
-                "case",
-                ["<", ["to-number", ["get", "score"]], 0],
-                "#84928b",
-                [
-                  "step",
-                  ["to-number", ["get", "score"]],
-                  "#c96559",
-                  35,
-                  "#d39759",
-                  50,
-                  "#e4c477",
-                  65,
-                  "#9fc797",
-                  80,
-                  "#398359",
-                ],
-              ],
+              "fill-color": SCORE_COLOR,
               "fill-opacity": 0.45,
             },
           });
@@ -294,6 +353,18 @@ export function PilotMap({
             filter: ["==", ["get", "cell"], ""],
             paint: { "line-color": "#174832", "line-width": 3 },
           });
+          instance.addLayer({
+            id: "score-height",
+            source: "cells",
+            type: "fill-extrusion",
+            filter: [">=", ["get", "score"], 0],
+            layout: { visibility: "none" },
+            paint: {
+              "fill-extrusion-color": SCORE_COLOR,
+              "fill-extrusion-height": ["*", 3, ["get", "score"]],
+              "fill-extrusion-opacity": 0.7,
+            },
+          });
           instance.addSource("nearby-radius", { type: "geojson", data: EMPTY });
           instance.addLayer({
             id: "nearby-radius",
@@ -301,7 +372,8 @@ export function PilotMap({
             type: "line",
             paint: {
               "line-color": "#175fbd",
-              "line-width": 2.5,
+              "line-width": ["match", ["get", "kind"], "accuracy", 1.25, 2.5],
+              "line-opacity": ["match", ["get", "kind"], "accuracy", 0.6, 1],
               "line-dasharray": [2, 2],
             },
           });
@@ -345,7 +417,7 @@ export function PilotMap({
             instance.getCanvas().style.cursor = "";
           });
           instance.on("click", "places", (event) => {
-            if (pickPhoto.current) return;
+            if (pinModeRef.current) return;
             const feature = event.features?.[0];
             if (feature?.geometry.type !== "Point") return;
             const [lon, lat] = feature.geometry.coordinates;
@@ -395,8 +467,8 @@ export function PilotMap({
             }
             placePopup.setLngLat(center).setDOMContent(content).addTo(instance);
           });
-          instance.on("click", "cells", (event) => {
-            if (pickPhoto.current) return;
+          instance.on("click", ["score-height", "cells"], (event) => {
+            if (pinModeRef.current) return;
             if (
               instance.queryRenderedFeatures(event.point, {
                 layers: ["places"],
@@ -419,7 +491,45 @@ export function PilotMap({
       map.current?.remove();
       map.current = null;
     };
-  }, [east, north, preview, showPickedPhoto, south, west]);
+  }, [choosePin, preview]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const instance = map.current;
+    if (
+      fittedBounds.current.every(
+        (value, index) => value === [west, south, east, north][index],
+      )
+    )
+      return;
+    fittedBounds.current = [west, south, east, north];
+    instance?.fitBounds([west, south, east, north], {
+      ...SEARCH_BOUNDS_OPTIONS,
+      duration: 0,
+      bearing: instance.getBearing(),
+    });
+  }, [east, north, ready, south, west]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !ready) return;
+    if (tilted) instance.dragRotate.enable();
+    else instance.dragRotate.disable();
+    const pitch = tilted ? 52 : 0;
+    const bearing = tilted ? -20 : 0;
+    if (instance.getPitch() !== pitch || instance.getBearing() !== bearing) {
+      instance.easeTo({ pitch, bearing });
+    }
+  }, [ready, tilted]);
+
+  useEffect(() => {
+    if (!ready) return;
+    map.current?.setLayoutProperty(
+      "score-height",
+      "visibility",
+      tilted && (view === "overview" || view === "ranked") ? "visible" : "none",
+    );
+  }, [ready, tilted, view]);
 
   useEffect(() => {
     const instance = map.current;
@@ -440,12 +550,12 @@ export function PilotMap({
     instance.setPaintProperty(
       "cells",
       "fill-opacity",
-      pointFocused ? 0.22 : 0.45,
+      pointFocused ? 0.17 : 0.33,
     );
     instance.setPaintProperty(
       "grid",
       "line-opacity",
-      pointFocused ? 0.5 : 0.75,
+      pointFocused ? 0.34 : 0.55,
     );
   }, [areas, ready, view]);
 
@@ -470,23 +580,25 @@ export function PilotMap({
     (instance.getSource("places") as GeoJSONSource | undefined)?.setData(
       places,
     );
+    instance.setPaintProperty(
+      "places",
+      "circle-opacity",
+      view === "overview" ? 0.58 : 1,
+    );
   }, [points, ready, view, category, customers]);
 
   useEffect(() => {
-    const instance = map.current;
-    if (!ready || !instance) return;
-    for (const id of BASEMAP_IDS) {
-      instance.setLayoutProperty(
-        id,
-        "visibility",
-        id === appearance ? "visible" : "none",
-      );
-    }
-  }, [ready, appearance]);
-
-  useEffect(() => {
+    selectedPin.current = selected?.id;
     const instance = map.current;
     if (!instance || !ready || !instance.getLayer("selection")) return;
+    for (const pin of instance
+      .getContainer()
+      .querySelectorAll<HTMLButtonElement>(".analysis-map-pin")) {
+      pin.setAttribute(
+        "aria-pressed",
+        String(pin.dataset.area === selected?.id),
+      );
+    }
     for (const layer of ["selection-halo", "selection"]) {
       instance.setFilter(layer, ["==", ["get", "cell"], selected?.id ?? ""]);
     }
@@ -501,6 +613,68 @@ export function PilotMap({
 
   useEffect(() => {
     const instance = map.current;
+    if (!instance || !ready || !focusTarget) return;
+    const [first] = focusTarget.area.boundary;
+    if (!first) return;
+    const bounds = focusTarget.area.boundary.reduce<MapBounds>(
+      ([west, south, east, north], [lon, lat]) => [
+        Math.min(west, lon),
+        Math.min(south, lat),
+        Math.max(east, lon),
+        Math.max(north, lat),
+      ],
+      [...first, ...first],
+    );
+    instance.fitBounds(bounds, {
+      padding: { top: 72, right: 42, bottom: 42, left: 42 },
+      bearing: instance.getBearing(),
+      maxZoom: 15,
+      duration: 500,
+    });
+  }, [focusTarget, ready]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !ready || !showAreaPins || markers.length === 0) return;
+    let disposed = false;
+    const placed: import("maplibre-gl").Marker[] = [];
+    void import("maplibre-gl").then(({ Marker }) => {
+      if (disposed) return;
+      for (const { area, title, pin } of markers) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "analysis-map-pin";
+        button.dataset.area = area.id;
+        if (area.suitability === null) button.dataset.unranked = "true";
+        button.title = title;
+        const badge = document.createElement("span");
+        badge.className = "area-pin-token";
+        badge.textContent = pin;
+        button.append(badge);
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (!pinModeRef.current) select.current?.(area.id);
+        });
+        placed.push(
+          new Marker({ element: button, anchor: "bottom" })
+            .setLngLat(area.center)
+            .addTo(instance),
+        );
+        button.setAttribute("aria-label", "Map pin " + pin + " · " + title);
+        button.setAttribute(
+          "aria-pressed",
+          String(area.id === selectedPin.current),
+        );
+      }
+    });
+    return () => {
+      disposed = true;
+      placed.forEach((marker) => marker.remove());
+    };
+  }, [markers, ready, showAreaPins]);
+
+  useEffect(() => {
+    const instance = map.current;
     if (!instance || !ready) return;
     const source = instance.getSource("nearby-radius") as
       GeoJSONSource | undefined;
@@ -510,9 +684,24 @@ export function PilotMap({
         ? [
             {
               type: "Feature",
-              properties: {},
+              properties: { kind: "search" },
               geometry: { type: "LineString", coordinates: radiusRing(nearby) },
             },
+            ...(nearby.accuracy_m
+              ? [
+                  {
+                    type: "Feature" as const,
+                    properties: { kind: "accuracy" },
+                    geometry: {
+                      type: "LineString" as const,
+                      coordinates: radiusRing({
+                        ...nearby,
+                        radius_km: nearby.accuracy_m / 1_000,
+                      }),
+                    },
+                  },
+                ]
+              : []),
           ]
         : [],
     };
@@ -528,7 +717,12 @@ export function PilotMap({
       marker = new Marker({ element: pin })
         .setLngLat([nearby.longitude, nearby.latitude])
         .addTo(instance);
-      pin.setAttribute("aria-label", "Your device location");
+      pin.setAttribute(
+        "aria-label",
+        nearby.accuracy_m === undefined
+          ? "Selected map pin"
+          : "Your device location",
+      );
     });
     return () => {
       disposed = true;
@@ -544,10 +738,10 @@ export function PilotMap({
           ref={container}
           role="group"
           aria-label={label}
-          data-picking-photos={pickingPhotos || undefined}
+          data-picking-photos={Boolean(pinMode) || undefined}
           onKeyDown={(event) => {
             if (
-              pickPhoto.current &&
+              pinModeRef.current &&
               event.key === "Enter" &&
               event.target === map.current?.getCanvas()
             ) {
@@ -556,7 +750,7 @@ export function PilotMap({
             }
           }}
         />
-        {pickingPhotos && (
+        {pinMode && (
           <span className="photo-crosshair" aria-hidden="true">
             <Crosshair size={21} />
           </span>
@@ -566,40 +760,50 @@ export function PilotMap({
             <MapPinOff /> Map unavailable on this device.
           </div>
         )}
-        {!mapError && appearance !== "evidence" && tileErrors[appearance] && (
+        {!mapError && tileError && (
           <span className="tile-status" role="status">
-            Some {APPEARANCES[appearance].toLowerCase()} tiles may be
-            unavailable.
+            Some street tiles may be unavailable.
+          </span>
+        )}
+        {!mapError && !tileError && !tilesVisible && (
+          <span className="tile-status map-loading" role="status">
+            Loading street tiles…
           </span>
         )}
       </div>
       {!preview && !mapError && (
         <div className="map-options" ref={photoControls}>
-          {!pickingPhotos && (
-            <div className="map-view-controls">
-              <label>
-                <span>
-                  <Layers size={15} aria-hidden="true" /> Map appearance
-                </span>
-                <select
-                  value={appearance}
-                  onChange={(event) =>
-                    onAppearanceChange?.(event.target.value as Appearance)
-                  }
-                >
-                  {Object.entries(APPEARANCES).map(([value, title]) => (
-                    <option key={value} value={value}>
-                      {title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {areas.length > 0 && (
+          {!pinMode && (
+            <button
+              type="button"
+              className="map-controls-toggle"
+              aria-expanded={controlsOpen}
+              aria-controls={mapControlsId}
+              onClick={() => setControlsOpen(!controlsOpen)}
+            >
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              Map controls
+              <ChevronDown size={15} aria-hidden="true" />
+            </button>
+          )}
+          <div
+            id={mapControlsId}
+            className="map-controls-content"
+            hidden={!controlsOpen}
+          >
+            {!pinMode && areas.length > 0 && (
+              <div className="map-view-controls">
                 <label>
                   Map view
                   <select
                     value={view}
-                    onChange={(event) => setView(event.target.value as MapView)}
+                    onChange={(event) =>
+                      setViewSelection({
+                        areas,
+                        view: event.target.value as MapView,
+                        focusTarget,
+                      })
+                    }
                   >
                     {Object.entries(MAP_VIEWS).map(([value, title]) => (
                       <option key={value} value={value}>
@@ -608,62 +812,92 @@ export function PilotMap({
                     ))}
                   </select>
                 </label>
+                {view !== "overview" && (
+                  <p aria-live="polite">
+                    {viewCount} {viewUnit}
+                    {viewCount === 1 ? "" : "s"}
+                  </p>
+                )}
+              </div>
+            )}
+            <div className="map-actions" role="group" aria-label="Map actions">
+              {!pinMode && (
+                <button
+                  type="button"
+                  className="text-button map-action"
+                  aria-pressed={tilted}
+                  disabled={!ready}
+                  onClick={() => setTilted(!tilted)}
+                >
+                  <Box size={15} aria-hidden="true" /> 3D view
+                </button>
               )}
-              {view !== "overview" && (
-                <p aria-live="polite">
-                  {viewCount} {viewUnit}
-                  {viewCount === 1 ? "" : "s"}
-                </p>
+              {!pinMode && (areas.length > 0 || nearby) && (
+                <button
+                  type="button"
+                  className="text-button map-action"
+                  disabled={!ready}
+                  onClick={() =>
+                    map.current?.fitBounds([west, south, east, north], {
+                      ...SEARCH_BOUNDS_OPTIONS,
+                      linear: true,
+                      bearing: map.current.getBearing(),
+                    })
+                  }
+                >
+                  <Maximize size={15} aria-hidden="true" /> Show search area
+                </button>
+              )}
+              {onSearchPin && pinMode !== "photo" && (
+                <button
+                  type="button"
+                  className="text-button map-action"
+                  disabled={!ready}
+                  onClick={(event) => togglePin("search", event.currentTarget)}
+                >
+                  <MapPin size={15} aria-hidden="true" />{" "}
+                  {pinMode === "search"
+                    ? "Cancel search pin"
+                    : "Choose a point"}
+                </button>
+              )}
+              {onPhotos && pinMode !== "search" && (
+                <button
+                  type="button"
+                  className="text-button map-action"
+                  disabled={!ready}
+                  onClick={(event) => togglePin("photo", event.currentTarget)}
+                >
+                  <Camera aria-hidden="true" size={15} />{" "}
+                  {pinMode === "photo"
+                    ? "Cancel photo pin"
+                    : "Pick a photo spot"}
+                </button>
               )}
             </div>
-          )}
-          <div className="map-actions">
-            {!pickingPhotos && (areas.length > 0 || nearby) && (
-              <button
-                type="button"
-                className="text-button map-action"
-                disabled={!ready}
-                onClick={() =>
-                  map.current?.fitBounds([west, south, east, north], {
-                    ...SEARCH_BOUNDS_OPTIONS,
-                    linear: true,
-                  })
-                }
-              >
-                <Maximize size={15} aria-hidden="true" /> Show search area
-              </button>
-            )}
-            {onPhotos && (
-              <button
-                type="button"
-                className="text-button map-action"
-                ref={pickPhotoButton}
-                disabled={!ready}
-                onClick={() => {
-                  const active = !pickPhoto.current;
-                  pickPhoto.current = active;
-                  setPickingPhotos(active);
-                }}
-              >
-                <Camera aria-hidden="true" size={15} />{" "}
-                {pickingPhotos ? "Cancel photo pin" : "Pick a photo spot"}
-              </button>
+            {tilted &&
+              !pinMode &&
+              rankedCount > 0 &&
+              (view === "overview" || view === "ranked") && (
+                <p>Higher blocks show higher suitability scores.</p>
+              )}
+            {pinMode && (
+              <>
+                <button
+                  className="text-button map-action"
+                  type="button"
+                  onClick={selectMapCenter}
+                >
+                  {pinMode === "photo"
+                    ? "Use map center"
+                    : "Search from map center"}
+                </button>
+                <p id={photoInstructions} className="photo-pin-help">
+                  Click a spot or pan with the arrow keys and press Enter.
+                </p>
+              </>
             )}
           </div>
-          {pickingPhotos && (
-            <>
-              <button
-                className="text-button map-action"
-                type="button"
-                onClick={selectMapCenter}
-              >
-                Use map center
-              </button>
-              <p id={photoInstructions} className="photo-pin-help">
-                Click a spot or pan with the arrow keys and press Enter.
-              </p>
-            </>
-          )}
         </div>
       )}
     </div>

@@ -24,8 +24,8 @@ Open **On-Site Check** on a selected area after an analysis. Record the visit da
 
 ## Custom businesses and map views
 
-Groq proposes an OpenStreetMap search profile from the idea. The dashboard shows the comparable types and lets users change the nearby places used as demand clues. The map can show the shortlist, competitors, customer places, or transit separately, with an optional street background. Availability depends on the mapped evidence for the idea and selected area.
+OpenRouter proposes an OpenStreetMap search profile from the idea. The dashboard shows the comparable types and lets users change the nearby places used as demand clues. The street map can show the shortlist, competitors, customer places, or transit separately. Availability depends on the mapped evidence for the idea and selected area.
 
-## Map appearance and street photos
+## Street map and photos
 
-Change the background between streets, satellite imagery, terrain and evidence only. Choose a spot on the map or use the photo action on a shortlisted area or place marker. The in-app photo viewer supports browsing, zoom and pan when nearby imagery exists. Capture dates, approximate distances, and a source link help users interpret what the photo shows. A separate Google Maps link opens a 360° panorama where available. The imagery is for inspection and the map ranks use the documented evidence rules.
+Drag the handle below the map to adjust its height. Choose a spot on the map or use the photo action on a shortlisted area or place marker. The in-app photo viewer supports browsing, zoom and pan when nearby imagery exists. Capture dates, approximate distances, and a source link help users interpret what the photo shows. A separate Google Maps link opens a 360° panorama where available. The imagery is for inspection and the map ranks use the documented evidence rules.

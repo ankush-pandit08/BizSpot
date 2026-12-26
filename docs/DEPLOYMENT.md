@@ -34,7 +34,7 @@ BIZSPOT_HTTPS_PORT=443
 BIZSPOT_DATA_MODE=auto
 ```
 
-Configure Overpass and tile providers approved for the expected usage. Leave `GROQ_API_KEY` unset to use local extraction. Set it only in the API runtime environment to enable Groq. The street tile URL and attribution are web build arguments, so rebuild the web image when they change. If Docker reports a subnet conflict, update the API network subnet and Caddy address in Compose and the matching trust address in the API Dockerfile together.
+Configure Overpass and tile providers approved for the expected usage. Leave `OPENROUTER_API_KEY` unset to use local extraction. Set it only in the API runtime environment to enable OpenRouter plan autofill and question routing. The street tile URL and attribution are web build arguments, so rebuild the web image when they change. If Docker reports a subnet conflict, update the API network subnet and Caddy address in Compose and the matching trust address in the API Dockerfile together.
 
 ```sh
 docker compose --env-file .env.release -f compose.release.yaml -p bizspot up -d --build --wait

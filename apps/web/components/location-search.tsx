@@ -8,20 +8,16 @@ export function LocationSearch({
   onSelect,
   onDeviceLocation,
   selected,
-  usingDeviceLocation,
+  nearbyLabel,
 }: {
   onSelect: (place: Location) => void;
   onDeviceLocation: () => void;
   selected: Location | null;
-  usingDeviceLocation: boolean;
+  nearbyLabel: string | null;
 }) {
   const searchId = useId();
   const listId = searchId + "-places";
-  const selection = selected
-    ? locationLabel(selected)
-    : usingDeviceLocation
-      ? "My location"
-      : null;
+  const selection = selected ? locationLabel(selected) : nearbyLabel;
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<Location[] | null>(null);
   const [highlight, setHighlight] = useState(-1);
@@ -151,14 +147,12 @@ export function LocationSearch({
     >
       <p
         className="location-selection"
-        data-selected={Boolean(selection) || undefined}
+        hidden={!selection}
         aria-live="polite"
         title={selection ?? undefined}
       >
         <MapPin size={16} aria-hidden="true" />
-        <span>
-          {selection ? "Selected: " + selection : "Choose a location"}
-        </span>
+        <span>{selection && "Selected: " + selection}</span>
       </p>
       <label htmlFor={searchId}>Search places in India</label>
       <div className="location-search-row">
@@ -260,7 +254,9 @@ export function LocationSearch({
         }}
       >
         <LocateFixed size={16} aria-hidden="true" />
-        {usingDeviceLocation ? "Refresh my location" : "Use my location"}
+        {nearbyLabel === "My location"
+          ? "Refresh my location"
+          : "Use my location"}
       </button>
     </div>
   );

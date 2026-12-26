@@ -6,7 +6,6 @@ import {
   EXAMPLE,
   type Analysis,
   type Area,
-  type BusinessProfile,
   type Location,
 } from "../lib/pilot";
 
@@ -54,8 +53,12 @@ test("announces place search results and allows keyboard selection", async ({
   const sources = page.locator("#evidence-source");
   const sourceLink = sources.getByRole("link", { name: "GeoNames" });
   await expect(sourceLink).toBeHidden();
-  await page.getByRole("link", { name: "About the data", exact: true }).click();
+  await page
+    .getByRole("button", { name: "About the data", exact: true })
+    .click();
   await expect(sourceLink).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sourceLink).toBeHidden();
 
   const search = page.getByRole("combobox", { name: "Search places in India" });
   const option = page.getByRole("option", { name: /Kalyan/ });
@@ -244,12 +247,10 @@ test("keeps keyboard focus during analysis and offers a direct route to results"
 
   await page.keyboard.press("Enter");
   await expect(
-    results.getByRole("heading", { name: "Areas to check" }),
+    page.getByRole("heading", { name: "Areas to check" }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(
-    results.getByRole("button", { name: /Test College/ }),
-  ).toBeFocused();
+  await expect(results.getByTestId("result-area-A1")).toBeFocused();
   const viewport = page.viewportSize();
   if (viewport && viewport.width <= 680) {
     const filterBox = await filters.boundingBox();
@@ -291,7 +292,7 @@ test("shows a retry beside Run analysis and makes sparse evidence immediately in
   });
 
   const plan = page.locator(".discovery-form");
-  await plan.getByRole("button", { name: "Fill filters from plan" }).click();
+  await plan.getByRole("button", { name: "Suggest search details" }).click();
   await expect(plan.getByRole("alert")).toHaveText(
     "Describe your business or choose a category in the filters.",
   );
@@ -314,16 +315,10 @@ test("shows a retry beside Run analysis and makes sparse evidence immediately in
   await expect(results.getByRole("status")).toContainText(
     "There isn’t enough recent map data to score any areas here.",
   );
-  await expect(results.getByText("0 ranked")).toBeVisible();
-  const unranked = results.getByRole("button", {
-    name: /Grid cell A2.*Unranked/,
-  });
+  await expect(page.getByText("0 ranked", { exact: true })).toBeVisible();
+  const unranked = results.getByTestId("result-area-A2");
   await expect(unranked).toBeVisible();
-  await expect(unranked).toHaveAttribute("aria-pressed", "false");
-  await unranked.click();
-  await expect(
-    results.getByRole("heading", { name: "Grid cell A2" }),
-  ).toBeVisible();
+  await expect(results.locator("#area-heading")).toBeVisible();
   await expect(unranked).toHaveAttribute("aria-pressed", "true");
   expect(attempts).toBe(2);
 });
@@ -342,7 +337,7 @@ test("defaults a plan with no place to device location and keeps a manual choice
     expect(route.request().postDataJSON().text).toBe(EXAMPLE);
     await route.fulfill({
       json: {
-        method: "groq",
+        method: "openrouter",
         location: null,
         requirements: {
           ...EMPTY_REQUIREMENTS,
@@ -367,17 +362,28 @@ test("defaults a plan with no place to device location and keeps a manual choice
   await page.goto("/", { waitUntil: "domcontentloaded" });
   expect((await worker).ok()).toBe(true);
   await expect(page).toHaveTitle(/India location intelligence/);
+  await page.getByRole("link", { name: /^Cafés Explore areas/ }).click();
+  await expect(page).toHaveURL(/\/discover\?category=cafe#search-setup$/, {
+    timeout: 20_000,
+  });
+  await expect(page.getByLabel("Business category")).toHaveValue("cafe");
   await page.getByRole("button", { name: "Use an example" }).click();
-  await page.getByRole("button", { name: "Explore locations" }).click();
-  await expect(page).toHaveURL(/\/discover$/, { timeout: 20_000 });
   await expect(
     page.getByLabel("Describe your business", { exact: true }),
   ).toHaveValue(EXAMPLE);
   await expect(page.getByText("India", { exact: true })).toBeVisible();
   const plan = page.locator(".discovery-form");
   const field = await plan.getByLabel("Describe your business").boundingBox();
+  await plan.getByText("How we use your description").click();
+  await expect(
+    plan.getByText(
+      "We may share it with a service that helps suggest search details.",
+    ),
+  ).toBeVisible();
+  await expect(plan).not.toContainText(/OpenRouter|Groq/);
+  await plan.getByText("How we use your description").click();
   const primary = await plan
-    .getByRole("button", { name: "Fill filters from plan" })
+    .getByRole("button", { name: "Suggest search details" })
     .boundingBox();
   const example = await plan
     .getByRole("button", { name: "Use an example" })
@@ -394,8 +400,10 @@ test("defaults a plan with no place to device location and keeps a manual choice
     await expect(input).toHaveAttribute("placeholder", /^e\.g\./);
   }
   await expect(page.getByText(/Kalyan/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Fill filters from plan" }).click();
-  await expect(page.getByText(/Groq filled the filters/)).toBeVisible();
+  await page.getByRole("button", { name: "Suggest search details" }).click();
+  await expect(
+    page.getByText(/Review your suggested search details below/),
+  ).toBeVisible();
   await expect(page.getByLabel("Business category")).toHaveValue("cafe");
   await expect(page.getByLabel("Total investment")).toHaveValue("800000");
   await expect(page.getByLabel("Monthly rent budget")).toHaveValue("30000");
@@ -442,9 +450,11 @@ test("defaults a plan with no place to device location and keeps a manual choice
   const autofillFinished = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/v1/requirements",
   );
-  await page.getByRole("button", { name: "Fill filters from plan" }).click();
+  await page.getByRole("button", { name: "Suggest search details" }).click();
   expect((await autofillFinished).ok()).toBe(true);
-  await expect(page.getByText(/Groq filled the filters/)).toBeVisible();
+  await expect(
+    page.getByText(/Review your suggested search details below/),
+  ).toBeVisible();
   await expect(page.getByText(/Selected: Kalyan/)).toBeVisible();
   await expect(
     page.getByText("Selected: My location", { exact: true }),
@@ -454,23 +464,24 @@ test("defaults a plan with no place to device location and keeps a manual choice
   await expect(page.locator(".maplibregl-canvas")).toBeVisible({
     timeout: 20_000,
   });
-  await expect(
-    page.getByRole("button", { name: /Near Test College/ }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: /Grid cell A2/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByTestId("result-area-A1")).toBeVisible();
+  await expect(page.getByTestId("result-area-A2")).toHaveCount(0);
   await page.getByRole("button", { name: "Show all map areas" }).click();
-  await page.getByRole("button", { name: /Grid cell A2/ }).click();
-  await expect(
-    page.getByRole("heading", { name: "Grid cell A2" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Grid cell A2/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("result-area-A2").click();
+  await expect(page.locator("#area-heading")).toBeVisible();
+  await expect(page.getByTestId("result-area-A2")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const dataSources = page.locator("#evidence-source");
-  await expect(dataSources.getByText(/Dataset dated/)).toBeVisible();
-  await page.getByRole("link", { name: "About the data", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Areas to check" })
+      .getByText(/Dataset dated/),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "About the data", exact: true })
+    .click();
   await expect(
     dataSources.getByRole("link", { name: "Synthetic browser fixture" }),
   ).toBeVisible();
@@ -481,58 +492,114 @@ test("defaults a plan with no place to device location and keeps a manual choice
   ).toBe(true);
 });
 
-test("runs a custom business from a plan and switches map evidence views", async ({
+test("opens each supported home category and shows only the three public choices", async ({
   page,
 }) => {
-  const example = "A bakery for shoppers near a market in Kalyan.";
-  const business = {
-    name: "Bakery",
-    competitor_tags: [{ key: "shop", value: "bakery" }],
-    customer_places: ["market"] as const,
-  };
-  await page.route("**/api/v1/requirements", async (route) => {
-    expect(route.request().postDataJSON().text).toBe(example);
-    await route.fulfill({
-      json: {
-        method: "groq",
-        location: testLocation,
-        requirements: {
-          ...EMPTY_REQUIREMENTS,
-          city: "Kalyan",
-          location_id: testLocation.id,
-        },
-        business_profile: business,
-      },
-    });
+  const categories = [
+    { label: "Cafés", value: "cafe" },
+    { label: "Pharmacies", value: "pharmacy" },
+    { label: "Grocery stores", value: "grocery" },
+  ];
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const hero = page.getByRole("region", {
+    name: "Find where to open your next shop.",
   });
-  const confirmed = { ...business, customer_places: ["market", "office"] };
+  await hero.getByRole("link", { name: "How it works" }).click();
+  await expect(page).toHaveURL(/#method$/);
+  await hero.getByRole("link", { name: "Choose a business" }).click();
+  await expect(page).toHaveURL(/#business-types$/);
+  await expect(
+    page.getByRole("heading", { name: "What are you opening?" }),
+  ).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  for (const { label, value } of categories) {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const choices = page.getByRole("list", { name: "Supported businesses" });
+    await expect(choices.getByRole("link")).toHaveCount(3);
+    await choices.getByRole("link", { name: new RegExp("^" + label) }).click();
+    await expect(page.getByLabel("Business category")).toHaveValue(value);
+    await expect(
+      page.getByLabel("Business category").locator("option"),
+    ).toHaveText(["Choose a category", "Café", "Pharmacy", "Grocery store"]);
+  }
+});
+
+test("rejects a custom business plan even when a supported category was already selected", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/requirements", (route) =>
+    route.fulfill({
+      json: {
+        method: "openrouter",
+        location: testLocation,
+        requirements: EMPTY_REQUIREMENTS,
+        business_profile: {
+          name: "Bakery",
+          competitor_tags: [{ key: "shop", value: "bakery" }],
+          customer_places: ["market"],
+        },
+      },
+    }),
+  );
+  let analysisRequests = 0;
+  await page.route("**/api/v1/analysis", (route) => {
+    analysisRequests++;
+    return route.fulfill({ json: fixture });
+  });
+  await page.goto("/discover?category=custom", {
+    waitUntil: "domcontentloaded",
+  });
+  const category = page.getByLabel("Business category");
+  await expect(category).toHaveValue("");
+  await category.selectOption("cafe");
+  await selectTestLocation(page);
+  await page
+    .getByLabel("Describe your business", { exact: true })
+    .fill("A bakery near a market in Kalyan.");
+  await page.getByRole("button", { name: "Suggest search details" }).click();
+  await expect(page.locator("#business-plan").getByRole("alert")).toContainText(
+    "BizSpot currently supports cafés, pharmacies, and grocery stores.",
+  );
+  await expect(category).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Run analysis" }),
+  ).toBeDisabled();
+  expect(analysisRequests).toBe(0);
+});
+
+test("runs a pharmacy search and switches evidence views", async ({ page }) => {
   let searches = 0;
   await page.route("**/api/v1/analysis", async (route) => {
     searches++;
-    expect(route.request().postDataJSON().business_profile).toEqual(confirmed);
+    const request = route.request().postDataJSON();
+    expect(request.category).toBe("pharmacy");
+    expect(request.business_profile).toBeUndefined();
     await route.fulfill({
       json: {
         ...fixture,
-        category: "custom",
-        business_profile: business,
+        category: "pharmacy",
         points: [
           {
             id: "node/1",
-            name: "Bread Shop",
-            category: "custom",
+            name: "Local pharmacy",
+            category: "pharmacy",
             coordinates: first.center,
             source_url: "https://www.openstreetmap.org/node/1",
           },
           {
             id: "node/2",
-            name: "Town Market",
-            category: "market",
+            name: "Local clinic",
+            category: "health",
             coordinates: first.center,
             source_url: "https://www.openstreetmap.org/node/2",
           },
           {
             id: "node/3",
-            name: "Bus",
+            name: "Bus stop",
             category: "transport",
             coordinates: first.center,
             source_url: "https://www.openstreetmap.org/node/3",
@@ -541,173 +608,27 @@ test("runs a custom business from a plan and switches map evidence views", async
       },
     });
   });
-  await page.goto("/discover", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".maplibregl-canvas")).toBeVisible({
-    timeout: 20_000,
+  await page.goto("/discover?category=pharmacy", {
+    waitUntil: "domcontentloaded",
   });
-  await page
-    .getByLabel("Describe your business", { exact: true })
-    .fill(example);
-  await page.getByRole("button", { name: "Fill filters from plan" }).click();
-  await expect(page.getByLabel("Business category")).toHaveValue("custom");
-  await expect(page.getByText(/shop=bakery/)).toBeVisible();
-  await page.getByRole("checkbox", { name: "Offices" }).check();
+  await selectTestLocation(page);
   await page.getByRole("button", { name: "Run analysis" }).click();
   const map = page.getByRole("region", { name: "Location suitability map" });
   const view = map.getByLabel("Map view");
-  await expect(map.getByText("Bakery", { exact: true })).toBeVisible();
+  await expect(map.getByText("Pharmacy", { exact: true })).toBeVisible();
   for (const option of ["competitor", "customer", "transit"]) {
     await view.selectOption(option);
     await expect(map.getByText("1 mapped place")).toBeVisible();
   }
   await view.selectOption("ranked");
   await expect(map.getByText("1 ranked area")).toBeVisible();
-  await map.getByLabel("Map appearance").selectOption("evidence");
   expect(searches).toBe(1);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
   await page.getByRole("button", { name: "View report" }).click();
   await expect(
     page
       .getByRole("main", { name: "Business location report" })
-      .getByText("Bakery · Kalyan, Maharashtra", { exact: true }),
+      .getByText("Pharmacy · Kalyan, Maharashtra", { exact: true }),
   ).toBeVisible();
-});
-
-test("keeps custom On-Site Checks tied to the original customer locations", async ({
-  page,
-}) => {
-  test.slow();
-  const business = {
-    name: "Bakery",
-    competitor_tags: [{ key: "shop", value: "bakery" }],
-    customer_places: ["market", "office"],
-  };
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'bizspot-on-site-v1:1268295:custom:Bakery:["shop=bakery"]:A1:73.137:19.236',
-      JSON.stringify({
-        label: "Earlier bakery check",
-        date: "2026-12-02",
-        time: "09:00",
-        figures: { anchors: 9 },
-        mapDataset: "2026-12-01T03:50:00Z",
-      }),
-    );
-  });
-  await page.route("**/api/v1/requirements", (route) =>
-    route.fulfill({
-      json: {
-        method: "groq",
-        location: testLocation,
-        requirements: {
-          ...EMPTY_REQUIREMENTS,
-          city: "Kalyan",
-          location_id: testLocation.id,
-        },
-        business_profile: business,
-      },
-    }),
-  );
-  let analyses = 0;
-  await page.route("**/api/v1/analysis", (route) => {
-    const profile: BusinessProfile = route
-      .request()
-      .postDataJSON().business_profile;
-    analyses++;
-    expect([...profile.customer_places].sort()).toEqual(
-      analyses === 2 ? ["office"] : ["market", "office"],
-    );
-    const customerPlaces =
-      analyses === 3 ? ["office", "market"] : profile.customer_places;
-    return route.fulfill({
-      json: {
-        ...fixture,
-        category: "custom",
-        business_profile: { ...profile, customer_places: customerPlaces },
-        areas: [
-          { ...first, anchor_count: profile.customer_places.length },
-          second,
-        ],
-      },
-    });
-  });
-
-  await page.goto("/discover", { waitUntil: "domcontentloaded" });
-  await page
-    .getByLabel("Describe your business", { exact: true })
-    .fill("I want a bakery near shops and offices in Kalyan.");
-  await page.getByRole("button", { name: "Fill filters from plan" }).click();
-  await expect(page.getByLabel("Business category")).toHaveValue("custom");
-  const openCheck = page
-    .getByRole("region", { name: "Areas to check" })
-    .getByRole("button", { name: "On-Site Check" });
-  const visit = page.getByRole("region", {
-    name: "On-Site Check",
-    exact: true,
-  });
-  const saved = visit.getByRole("region", { name: "Saved On-Site Check" });
-  const count = visit.getByLabel("Potential customer locations seen");
-  const run = page.getByRole("button", { name: "Run analysis" });
-
-  async function analyze() {
-    const response = page.waitForResponse((item) =>
-      item.url().endsWith("/api/v1/analysis"),
-    );
-    await run.click();
-    await response;
-    await expect(visit).toHaveCount(0);
-    await openCheck.click();
-  }
-
-  await analyze();
-  await expect(
-    visit.getByText("Customer location types · Markets, Offices"),
-  ).toBeVisible();
-  await expect(count).toHaveValue("");
-  await visit.getByLabel("Visit time (IST)").fill("10:30");
-  await visit.getByLabel("Area checked for place counts").selectOption("full");
-  await count.fill("3");
-  await visit.getByRole("button", { name: "Save On-Site Check" }).click();
-  await expect(
-    saved.getByText("Similar business map tags · shop=bakery"),
-  ).toBeVisible();
-
-  const markets = page.getByRole("checkbox", { name: "Markets" });
-  await markets.uncheck();
-  await analyze();
-  await expect(
-    visit.getByText("Customer location types · Offices", { exact: true }),
-  ).toBeVisible();
-  await expect(count).toHaveValue("");
-  await page.getByRole("button", { name: "View report" }).click();
-  const reportCheck = page.getByRole("region", {
-    name: "On-Site Check · Grid cell A1",
-  });
-  await expect(reportCheck).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to analysis" }).click();
-
-  await markets.check();
-  await analyze();
-  await expect(count).toHaveValue("3");
-  await page.getByRole("button", { name: "View report" }).click();
-  await expect(
-    reportCheck.getByText("Customer location types · Markets, Offices"),
-  ).toBeVisible();
-  await expect(
-    reportCheck.getByText("Similar business map tags · shop=bakery"),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Back to analysis" }).click();
-
-  const history = page.locator(".saved-visits");
-  await history.getByText("Saved On-Site Checks", { exact: true }).click();
-  await history.getByText(/Earlier bakery check/).click();
-  await expect(
-    history.getByRole("row", { name: /^Customer locations/ }),
-  ).toContainText("9");
 });
 
 test("keeps the map overview when highlighting a result and restores it after panning", async ({
@@ -737,6 +658,8 @@ test("keeps the map overview when highlighting a result and restores it after pa
       "No street photos found",
     );
     await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(picker).toBeFocused();
     return {
       lat: Number(coordinates.get("latitude")),
       lon: Number(coordinates.get("longitude")),
@@ -746,10 +669,8 @@ test("keeps the map overview when highlighting a result and restores it after pa
   await expect(picker).toBeEnabled({ timeout: 20_000 });
   await selectTestLocation(page);
   await page.getByLabel("Business category").selectOption("cafe");
-  const appearance = page.getByLabel("Map appearance");
-  await appearance.selectOption("evidence");
   await page.getByRole("button", { name: "Run analysis" }).click();
-  const top = page.getByRole("button", { name: /Near Test College/ });
+  const top = page.getByTestId("result-area-A1");
   await expect(top).toHaveAttribute("aria-pressed", "true");
   const overview = await mapCenter();
   const [south, west, north, east] = fixture.bounds;
@@ -757,7 +678,7 @@ test("keeps the map overview when highlighting a result and restores it after pa
   expect(overview.lat).toBeCloseTo((south + north) / 2, 3);
 
   await page.getByRole("button", { name: "Show all map areas" }).click();
-  const other = page.getByRole("button", { name: /Grid cell A2/ });
+  const other = page.getByTestId("result-area-A2");
   await other.click();
   await expect(other).toHaveAttribute("aria-pressed", "true");
   expect(await mapCenter()).toEqual(overview);
@@ -774,10 +695,64 @@ test("keeps the map overview when highlighting a result and restores it after pa
   await expect(showArea).toBeFocused();
   expect(await mapCenter()).toEqual(overview);
   await expect(top).toHaveAttribute("aria-pressed", "true");
-  await expect(appearance).toHaveValue("evidence");
+
+  const map = page.getByRole("region", { name: "Location suitability map" });
+  const topPin = map.getByRole("button", {
+    name: "Map pin 1 · Near Test College",
+  });
+  await expect(topPin).toHaveAttribute("aria-pressed", "true");
+  await other.click();
+  await page.getByRole("button", { name: "Show pin U1 on map" }).click();
+  await expect(map).toBeFocused();
+  const unrankedPin = map.getByRole("button", { name: /^Map pin U1/ });
+  await expect(unrankedPin).toHaveAttribute("aria-pressed", "true");
+  const focused = await mapCenter();
+  expect(focused.lon).toBeCloseTo(second.center[0], 2);
+  await showArea.click();
+  await topPin.click();
+  await expect(top).toHaveAttribute("aria-pressed", "true");
 });
 
-test("keeps mapped evidence interactive in every appearance while raster tiles are slow", async ({
+test("collapses the street map controls and resizes the map by dragging or keyboard", async ({
+  page,
+}) => {
+  await page.goto("/discover", { waitUntil: "domcontentloaded" });
+  const toggle = page.getByRole("button", { name: "Map controls" });
+  const tilt = page.getByRole("button", { name: "3D view" });
+  await tilt.click();
+  await expect(tilt).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(tilt).toBeHidden();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tilt).toBeVisible();
+  await expect(tilt).toHaveAttribute("aria-pressed", "true");
+  const handle = page.getByRole("separator", { name: "Resize map" });
+  const surface = page.locator(".map-panel .map-surface");
+  await handle.scrollIntoViewIfNeeded();
+  const grip = await handle.boundingBox();
+  if (!grip) throw new Error("The map resize handle is missing");
+  const initial = Number(await handle.getAttribute("aria-valuenow"));
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    grip.x + grip.width / 2,
+    grip.y + grip.height / 2 - 70,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute("aria-valuenow", String(initial - 70));
+  await expect(surface).toHaveCSS("height", `${initial - 70}px`);
+  await handle.press("ArrowDown");
+  await expect(surface).toHaveCSS("height", `${initial - 46}px`);
+  await expect(page.getByRole("group", { name: "Map appearance" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
+});
+
+test("keeps mapped evidence interactive while street tiles are slow", async ({
   page,
 }) => {
   const markerName = "Test map competitor";
@@ -795,16 +770,14 @@ test("keeps mapped evidence interactive in every appearance while raster tiles a
   const heldTiles = new Promise<void>((resolve) => {
     releaseTiles = resolve;
   });
-  let requestedSatellite = false;
+  let requestedStreet = false;
   const pixel = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aCiUAAAAASUVORK5CYII=",
     "base64",
   );
-  await page.route("https://tiles.maps.eox.at/**", async (route) => {
-    if (route.request().url().includes("s2cloudless_3857")) {
-      requestedSatellite = true;
-      await heldTiles;
-    }
+  await page.route("https://tile.openstreetmap.org/**", async (route) => {
+    requestedStreet = true;
+    await heldTiles;
     await route.fulfill({ body: pixel, contentType: "image/png" });
   });
   let analyses = 0;
@@ -814,38 +787,33 @@ test("keeps mapped evidence interactive in every appearance while raster tiles a
   });
   await page.goto("/discover", { waitUntil: "domcontentloaded" });
   const canvas = page.locator(".maplibregl-canvas");
-  const appearance = page.getByLabel("Map appearance");
   const view = page.getByLabel("Map view");
   const popup = page.getByRole("link", { name: markerName, exact: true });
   try {
     await expect(
       page.getByRole("button", { name: "Pick a photo spot" }),
     ).toBeEnabled({ timeout: 20_000 });
-    await appearance.selectOption("satellite");
-    await expect.poll(() => requestedSatellite).toBe(true);
+    await expect.poll(() => requestedStreet).toBe(true);
+    await expect(page.getByText("Loading street tiles…")).toBeVisible();
     await selectTestLocation(page);
     await page.getByLabel("Business category").selectOption("cafe");
     await page.getByRole("button", { name: "Run analysis" }).click();
-    await expect(appearance).toHaveValue("satellite");
     await view.selectOption("competitor");
     await expect(
       page.getByText("1 mapped place", { exact: true }),
     ).toBeVisible();
 
-    for (const style of ["satellite", "terrain", "evidence", "street"]) {
-      await appearance.selectOption(style);
-      await expect(view).toHaveValue("competitor");
-      await expect(async () => {
-        if (!(await popup.isVisible())) await canvas.click();
-        await expect(popup).toBeVisible({ timeout: 750 });
-      }).toPass({ timeout: 10_000 });
-      await expect(popup).toHaveAttribute(
-        "href",
-        "https://www.openstreetmap.org/node/9751",
-      );
-      await page.locator(".maplibregl-popup-close-button").click();
-      if (style === "satellite") releaseTiles();
-    }
+    await expect(async () => {
+      if (!(await popup.isVisible())) await canvas.click();
+      await expect(popup).toBeVisible({ timeout: 750 });
+    }).toPass({ timeout: 10_000 });
+    await expect(popup).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/node/9751",
+    );
+    await page.locator(".maplibregl-popup-close-button").click();
+    releaseTiles();
+    await expect(page.getByText("Loading street tiles…")).toBeHidden();
     const size = await canvas.evaluate((element) => ({
       width: element.clientWidth,
       height: element.clientHeight,
@@ -853,20 +821,20 @@ test("keeps mapped evidence interactive in every appearance while raster tiles a
     await canvas.click({
       position: { x: size.width / 2 + 20, y: size.height / 2 },
     });
-    await expect(
-      page.getByRole("button", { name: /Grid cell A2/ }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("result-area-A2")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(analyses).toBe(1);
   } finally {
     releaseTiles();
   }
 });
 
-test("switches map appearances and opens interactive spot photos without rerunning analysis", async ({
+test("opens interactive spot photos without rerunning analysis", async ({
   page,
 }) => {
   test.slow();
-  const tileRequests: string[] = [];
   const photos = [
     {
       id: "1",
@@ -892,10 +860,6 @@ test("switches map appearances and opens interactive spot photos without rerunni
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aCiUAAAAASUVORK5CYII=",
     "base64",
   );
-  await page.route("https://tiles.maps.eox.at/**", (route) => {
-    tileRequests.push(route.request().url());
-    return route.fulfill({ body: pixel, contentType: "image/png" });
-  });
   await page.route("https://cdn.kartaview.org/**", (route) =>
     route.fulfill({ body: pixel, contentType: "image/png" }),
   );
@@ -927,21 +891,9 @@ test("switches map appearances and opens interactive spot photos without rerunni
   await expect(
     page.getByRole("button", { name: "Pick a photo spot" }),
   ).toBeEnabled({ timeout: 20_000 });
-  const appearance = page.getByLabel("Map appearance");
-  await appearance.selectOption("satellite");
-  await expect
-    .poll(() => tileRequests.some((url) => url.includes("s2cloudless_3857")))
-    .toBe(true);
-  await expect(page.getByRole("link", { name: "EOxCloudless" })).toBeVisible();
-  await appearance.selectOption("terrain");
-  await expect
-    .poll(() => tileRequests.some((url) => url.includes("terrain-light_3857")))
-    .toBe(true);
-  await appearance.selectOption("evidence");
   expect(analyses).toBe(0);
 
   await selectTestLocation(page);
-  await expect(appearance).toHaveValue("evidence");
   await page.getByLabel("Business category").selectOption("cafe");
   await page.getByRole("button", { name: "Run analysis" }).click();
   const nearbyPhotos = page.getByRole("button", {
@@ -1076,8 +1028,6 @@ test("selects arbitrary photo spots with the keyboard and restores picker focus"
   const picker = page.getByRole("button", { name: "Pick a photo spot" });
   const canvas = page.locator(".maplibregl-canvas");
   await expect(picker).toBeEnabled({ timeout: 20_000 });
-  const appearance = page.getByLabel("Map appearance");
-  await appearance.selectOption("evidence");
   const crosshair = page.locator(".photo-crosshair");
   const dialog = page.getByRole("dialog", { name: "Street photos" });
 
@@ -1104,7 +1054,6 @@ test("selects arbitrary photo spots with the keyboard and restores picker focus"
   const firstSpot = spots.at(-1)!;
   await page.keyboard.press("Escape");
   await expect(picker).toBeFocused();
-  await expect(appearance).toHaveValue("evidence");
 
   await page.keyboard.press("Enter");
   await expect(canvas).toBeFocused();
@@ -1128,7 +1077,6 @@ test("selects arbitrary photo spots with the keyboard and restores picker focus"
   await page.keyboard.press("Escape");
   await expect(picker).toBeFocused();
   await expect(crosshair).toHaveCount(0);
-  await expect(appearance).toHaveValue("evidence");
 });
 
 test("explains outages, empty evidence, stale data, and coverage gaps on retry", async ({
@@ -1197,16 +1145,16 @@ test("explains outages, empty evidence, stale data, and coverage gaps on retry",
   ).toBeVisible();
   await expect(page.getByText("0 ranked", { exact: true })).toBeVisible();
   await expect(
-    page.locator("#evidence-source").getByText(/Dataset dated/),
+    page
+      .getByRole("region", { name: "Areas to check" })
+      .getByText(/Dataset dated/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Run analysis" }).click();
   const results = page.getByRole("region", { name: "Areas to check" });
   const staleMessage = "The available map data is too old to score any areas.";
   await expect(results.getByRole("status")).toContainText(staleMessage);
-  await expect(results.getByText("0 ranked", { exact: true })).toBeVisible();
-  await expect(
-    results.getByRole("button", { name: /Grid cell A2.*Unranked/ }),
-  ).toBeVisible();
+  await expect(page.getByText("0 ranked", { exact: true })).toBeVisible();
+  await expect(results.getByTestId("result-area-A2")).toBeVisible();
 
   await page.getByRole("button", { name: "View report" }).click();
   await expect(
@@ -1224,7 +1172,7 @@ test("explains outages, empty evidence, stale data, and coverage gaps on retry",
   await expect(results.getByRole("status")).toContainText(
     "The saved map data doesn’t fully cover any area in this search.",
   );
-  await expect(results.getByText("0 ranked", { exact: true })).toBeVisible();
+  await expect(page.getByText("0 ranked", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Run analysis" }).click();
   await expect(page.getByText("1 ranked", { exact: true })).toBeVisible();
 });
@@ -1232,6 +1180,15 @@ test("explains outages, empty evidence, stale data, and coverage gaps on retry",
 test("keeps shortlist actions available for ranked and unranked areas", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText(text: string) {
+          document.documentElement.dataset.copiedPrompt = text;
+        },
+      },
+    });
+  });
   await page.route("**/api/v1/analysis", (route) =>
     route.fulfill({ json: fixture }),
   );
@@ -1247,15 +1204,58 @@ test("keeps shortlist actions available for ranked and unranked areas", async ({
   await page.getByRole("button", { name: "Run analysis" }).click();
 
   const shortlist = page.getByRole("region", { name: "Areas to check" });
-  const rankedArea = shortlist.getByRole("region", { name: "Grid cell A1" });
-  await expect(rankedArea.getByText("Near Test College")).toBeVisible();
+  const rankedArea = shortlist.getByRole("region", {
+    name: "Near Test College",
+    exact: true,
+  });
+  await expect(
+    rankedArea.getByRole("heading", { name: "Near Test College" }),
+  ).toBeVisible();
   await expect(rankedArea.getByText("75 / 100", { exact: true })).toBeVisible();
   await expect(
-    rankedArea.getByText("Map data only", { exact: true }),
+    rankedArea.getByText("Why this area ranked", { exact: true }),
   ).toBeVisible();
   await expect(
     rankedArea.getByRole("button", { name: /Check this area’s costs/ }),
   ).toHaveCount(0);
+  const directions = rankedArea.getByRole("link", { name: "Get directions" });
+  const mapsUrl = new URL((await directions.getAttribute("href"))!);
+  expect(mapsUrl.origin + mapsUrl.pathname).toBe(
+    "https://www.google.com/maps/dir/",
+  );
+  expect(mapsUrl.searchParams.get("api")).toBe("1");
+  expect(mapsUrl.searchParams.get("destination")).toBe(
+    first.center[1] + "," + first.center[0],
+  );
+  expect(mapsUrl.searchParams.has("origin")).toBe(false);
+  const planButton = rankedArea.getByRole("button", {
+    name: "Plan my visit with Gemini",
+  });
+  await planButton.click();
+  const plan = page.getByRole("dialog", { name: "Plan my visit with Gemini" });
+  const prompt = await plan.getByLabel("Site-visit prompt").inputValue();
+  expect(prompt).toContain("Business: Café");
+  expect(prompt).toContain("Near Test College");
+  expect(prompt).toContain("BizSpot map evidence date:");
+  expect(prompt).toContain(
+    "Mapped similar businesses: " + first.competitor_count,
+  );
+  expect(prompt).toContain(
+    "Mapped potential customer places: " + first.anchor_count,
+  );
+  await expect(plan.getByRole("link", { name: "Open Gemini" })).toHaveAttribute(
+    "href",
+    "https://gemini.google.com/",
+  );
+  await plan.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(plan.getByRole("status")).toContainText("Prompt copied");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-copied-prompt",
+    prompt,
+  );
+  await page.keyboard.press("Escape");
+  await expect(plan).toBeHidden();
+  await expect(planButton).toBeFocused();
   const panelBounds = (await rankedArea.boundingBox())!;
   for (const action of [
     rankedArea.getByRole("button", { name: "On-Site Check" }),
@@ -1279,14 +1279,21 @@ test("keeps shortlist actions available for ranked and unranked areas", async ({
   await expect(details).not.toHaveAttribute("open", "");
 
   await shortlist.getByRole("button", { name: "Show all map areas" }).click();
-  await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
-  const unrankedArea = shortlist.getByRole("region", { name: "Grid cell A2" });
+  await shortlist.getByTestId("result-area-A2").click();
+  const unrankedArea = shortlist.locator(".area-evidence");
   await expect(
     unrankedArea.getByText("Unranked", { exact: true }),
   ).toBeVisible();
   await expect(
-    unrankedArea.getByText("Too little data", { exact: true }),
+    unrankedArea.getByText("Why this area is unranked", { exact: true }),
   ).toBeVisible();
+  await unrankedArea
+    .getByRole("button", { name: "Plan my visit with Gemini" })
+    .click();
+  await expect(plan.getByLabel("Site-visit prompt")).toHaveValue(
+    /BizSpot map score: Unranked/,
+  );
+  await plan.getByRole("button", { name: "Close" }).click();
   await unrankedArea.getByRole("button", { name: "On-Site Check" }).click();
   const visit = page.getByRole("region", {
     name: "On-Site Check",
@@ -1397,7 +1404,7 @@ test("links the dated records counted for an On-Site Check and explains coverage
   ).toBe(true);
 
   await shortlist.getByRole("button", { name: "Show all map areas" }).click();
-  await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
+  await shortlist.getByTestId("result-area-A2").click();
   await open.click();
   await summary.click();
   await expect(
@@ -1407,7 +1414,7 @@ test("links the dated records counted for an On-Site Check and explains coverage
     records.getByText("Map count unavailable for this area."),
   ).toHaveCount(0);
 
-  await shortlist.getByRole("button", { name: /Grid cell A3/ }).click();
+  await shortlist.getByTestId("result-area-A3").click();
   await open.click();
   await summary.click();
   await expect(
@@ -1652,7 +1659,7 @@ test("saves a dated On-Site Check for one area and includes it in that area’s 
   ]);
 
   await shortlist.getByRole("button", { name: "Show all map areas" }).click();
-  await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
+  await shortlist.getByTestId("result-area-A2").click();
   await openCheck.click();
   await expect(visit.getByText(/Grid cell A2/)).toBeVisible();
   await expect(visit.getByLabel("Monthly asking rent (₹)")).toHaveValue("");
@@ -1902,7 +1909,7 @@ test("compares two cells and recalculates ranks from the loaded evidence", async
   await page.getByRole("button", { name: "Run analysis" }).click();
   await page.getByRole("link", { name: "Compare areas" }).click();
 
-  const comparison = page.getByRole("table", { name: "Grid cell comparison" });
+  const comparison = page.getByRole("table", { name: "Area comparison" });
   await expect(
     comparison.getByRole("row", { name: /Baseline suitability/ }),
   ).toContainText("67 / 100");
@@ -1917,13 +1924,12 @@ test("compares two cells and recalculates ranks from the loaded evidence", async
     comparison.getByRole("row", { name: /Scenario suitability/ }),
   ).toContainText("69 / 100 (+6)");
   const leader = page
-    .getByRole("list")
-    .filter({ hasText: "Grid cell A2 · 69 / 100" });
-  await expect(leader.getByRole("listitem").first()).toContainText(
-    "Grid cell A2",
-  );
+    .locator(".scenario-leaders")
+    .getByRole("listitem")
+    .first();
+  await expect(leader).toContainText(/Pin 2.*69 \/ 100/);
 
-  await page.getByLabel("Second grid cell").selectOption("A8");
+  await page.getByLabel("Second area").selectOption("A8");
   await expect(
     comparison.getByRole("row", { name: /Scenario suitability/ }),
   ).toContainText("Unranked");
@@ -1932,15 +1938,12 @@ test("compares two cells and recalculates ranks from the loaded evidence", async
       .getByRole("row", { name: /Rent affordability/ })
       .getByRole("cell"),
   ).toHaveText(["Unavailable", "Unavailable"]);
-  await comparison
-    .getByRole("link", { name: "Grid cell A8 on the map" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Grid cell A8" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Grid cell A8/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await comparison.getByTestId("compare-map-A8").click();
+  await expect(page.locator("#area-heading")).toBeVisible();
+  await expect(page.getByTestId("result-area-A8")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.getByLabel("Give extra weight to").selectOption("baseline");
   await expect(
     comparison.getByRole("row", { name: /Scenario suitability/ }),
@@ -2136,7 +2139,6 @@ test("uses device location only on request and runs a nearby radius search", asy
     longitude: 73.137,
     accuracy: 30,
   });
-  await page.route("https://tiles.maps.eox.at/**", (route) => route.abort());
   let analysisRequests = 0;
   await page.route("**/api/v1/analysis", async (route) => {
     analysisRequests++;
@@ -2185,11 +2187,7 @@ test("uses device location only on request and runs a nearby radius search", asy
   const note = page
     .locator(".result-content")
     .getByText(/Saved map data covers part of your search area/);
-  const appearance = page.getByLabel("Map appearance");
-  for (const style of ["satellite", "terrain", "evidence", "street"]) {
-    await appearance.selectOption(style);
-    await expect(note).toBeVisible();
-  }
+  await expect(note).toBeVisible();
   await page.getByRole("button", { name: "View report" }).click();
   await expect(
     page
@@ -2197,6 +2195,81 @@ test("uses device location only on request and runs a nearby radius search", asy
       .getByText(/Saved map data covers part of your search area/),
   ).toBeVisible();
   expect(analysisRequests).toBe(1);
+});
+
+test("analyzes the visible device location even after the browser position changes", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({
+    latitude: 19.236,
+    longitude: 73.137,
+    accuracy: 30,
+  });
+  await page.route("**/api/v1/analysis", (route) =>
+    route.fulfill({ json: fixture }),
+  );
+  await page.goto("/discover");
+  await page.getByRole("button", { name: "Use my location" }).click();
+  await expect(
+    page.getByRole("img", { name: "Your device location" }),
+  ).toBeVisible();
+  await page.clock.setFixedTime(new Date(Date.now() + 180_000));
+  await context.setGeolocation({
+    latitude: 28.61,
+    longitude: 77.21,
+    accuracy: 30,
+  });
+  await page.getByLabel("Business category").selectOption("cafe");
+  const request = page.waitForRequest("**/api/v1/analysis");
+  await page.getByRole("button", { name: "Find areas near me" }).click();
+  expect((await request).postDataJSON().nearby).toEqual({
+    latitude: 19.236,
+    longitude: 73.137,
+    accuracy_m: 30,
+    radius_km: 3,
+  });
+});
+
+test("rejects an approximate fix and supports a manual search pin in 3D view", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({
+    latitude: 19.236,
+    longitude: 73.137,
+    accuracy: 2200,
+  });
+  await page.route("**/api/v1/analysis", (route) =>
+    route.fulfill({ json: fixture }),
+  );
+  await page.goto("/discover");
+  await page.getByRole("button", { name: "Use my location" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "approximate location" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Your device location" }),
+  ).toHaveCount(0);
+  const tilt = page.getByRole("button", { name: "3D view" });
+  await tilt.click();
+  await expect(tilt).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Choose a point" }).click();
+  await page.getByRole("button", { name: "Search from map center" }).click();
+  await expect(
+    page.getByRole("img", { name: "Selected map pin" }),
+  ).toBeVisible();
+  await expect(tilt).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Business category").selectOption("cafe");
+  const request = page.waitForRequest("**/api/v1/analysis");
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  expect((await request).postDataJSON().nearby).toEqual({
+    latitude: expect.any(Number),
+    longitude: expect.any(Number),
+    radius_km: 3,
+  });
 });
 
 test("keeps filters and manual search usable if autofill location is denied", async ({
@@ -2232,7 +2305,7 @@ test("keeps filters and manual search usable if autofill location is denied", as
     }),
   );
   await page.getByLabel("Describe your business").fill(EXAMPLE);
-  await page.getByRole("button", { name: "Fill filters from plan" }).click();
+  await page.getByRole("button", { name: "Suggest search details" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Location access was blocked" }),
   ).toBeVisible();
@@ -2260,7 +2333,7 @@ test("waits for confirmation of an ambiguous place and uses an explicit plan pla
       .text.includes("Maharashtra");
     return route.fulfill({
       json: {
-        method: "groq",
+        method: "openrouter",
         location: qualified ? testLocation : null,
         unresolved_location: !qualified,
         requirements: {
@@ -2277,7 +2350,7 @@ test("waits for confirmation of an ambiguous place and uses an explicit plan pla
     timeout: 20_000,
   });
   const plan = page.getByLabel("Describe your business");
-  const autofill = page.getByRole("button", { name: "Fill filters from plan" });
+  const autofill = page.getByRole("button", { name: "Suggest search details" });
   await plan.fill("I want a café in Kalyan.");
   await autofill.click();
   await expect(
@@ -2302,224 +2375,24 @@ test("waits for confirmation of an ambiguous place and uses an explicit plan pla
   );
 });
 
-test("answers questions for the current map with dates, citations, and selection reset", async ({
+test("keeps results focused on the map and shortlist when the API returns an analysis reference", async ({
   page,
 }) => {
-  test.slow();
-  const analysisId = "a".repeat(32);
-  const source = fixture.source!;
   await page.route("**/api/v1/analysis", (route) =>
-    route.fulfill({
-      json: {
-        ...fixture,
-        source: { ...source, sample_size: 2 },
-        analysis_id: analysisId,
-      },
-    }),
+    route.fulfill({ json: { ...fixture, analysis_id: "a".repeat(32) } }),
   );
-  const calls: { area_id: string; question?: string; topic?: string }[] = [];
-  await page.route("**/api/v1/analysis-questions", (route) => {
-    const request = route.request().postDataJSON();
-    expect(request.analysis_id).toBe(analysisId);
-    calls.push(request);
-    if (calls.length === 3)
-      return route.fulfill({
-        status: 404,
-        json: { detail: "Analysis expired" },
-      });
-    return route.fulfill({
-      json: {
-        status: "answered",
-        lines: [
-          calls.length === 1
-            ? "Grid cell A1 has a map score of 75 / 100."
-            : "Grid cell A2 is unranked.",
-        ],
-        source: {
-          name: source.name,
-          url: source.url,
-          dataset_timestamp: source.dataset_timestamp,
-        },
-        examples: [
-          {
-            name: "Test College OSM record",
-            url: "https://www.openstreetmap.org/node/100",
-          },
-        ],
-      },
-    });
-  });
   await page.goto("/discover", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".maplibregl-canvas")).toBeVisible({
-    timeout: 20_000,
-  });
+  await selectTestLocation(page);
+  await page.getByLabel("Business category").selectOption("cafe");
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  await expect(page.getByTestId("result-area-A1")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Map pin 1 · Near Test College" }),
+  ).toBeVisible();
   await expect(
     page.getByText("Ask about this analysis", { exact: true }),
   ).toHaveCount(0);
-  await selectTestLocation(page);
-  await page.getByLabel("Business category").selectOption("cafe");
-  await page.getByRole("button", { name: "Run analysis" }).click();
-  await page.getByText("Ask about this analysis", { exact: true }).click();
-  const questions = page.locator(".evidence-questions");
-  await expect(
-    questions.getByText(/Selected area.*Test College/),
-  ).toBeVisible();
-  await questions.getByRole("button", { name: "Why this area?" }).click();
-  await expect(questions.getByText(/75 \/ 100/)).toBeVisible();
-  await expect(questions.locator("time")).toHaveAttribute(
-    "datetime",
-    source.dataset_timestamp,
-  );
-  await expect(
-    questions.getByRole("link", { name: "Test College OSM record" }),
-  ).toHaveAttribute("href", "https://www.openstreetmap.org/node/100");
-
-  const shortlist = page.getByRole("region", { name: "Areas to check" });
-  await shortlist.getByRole("button", { name: "Show all map areas" }).click();
-  await shortlist.getByRole("button", { name: /Grid cell A2/ }).click();
-  await expect(questions.getByText(/75 \/ 100/)).toHaveCount(0);
-  await expect(
-    questions.getByText(/Selected area.*Grid cell A2/),
-  ).toBeVisible();
-  await questions.getByLabel("Your question").fill("Compare A1 and A2");
-  await questions.getByLabel("Your question").press("Enter");
-  await expect(questions.getByText("Grid cell A2 is unranked.")).toBeVisible();
-  expect(calls[0]).toMatchObject({ area_id: "A1", topic: "area" });
-  expect(calls[1]).toMatchObject({
-    area_id: "A2",
-    question: "Compare A1 and A2",
-  });
-  await questions.getByRole("button", { name: "Why this area?" }).click();
-  await expect(
-    questions.getByText(/analysis has expired.*Run the analysis again/i),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-
-  await page.getByLabel("Business category").selectOption("grocery");
-  await expect(questions).toHaveCount(0);
-});
-
-test("submits a property for review and shows only reviewed listings on refresh", async ({
-  page,
-}) => {
-  test.slow();
-  const analysisId = "c".repeat(32);
-  const propertyId = "d".repeat(32);
-  const address = "Shop 12, Test Market Road, Kalyan";
-  let reviewed = false;
-  let submitted = false;
-  await page.route("**/api/v1/analysis", (route) =>
-    route.fulfill({ json: { ...fixture, analysis_id: analysisId } }),
-  );
-  await page.route("**/api/v1/property-listings/search", (route) => {
-    expect(route.request().postDataJSON()).toEqual({ analysis_id: analysisId });
-    return route.fulfill({
-      json: reviewed
-        ? [
-            {
-              id: propertyId,
-              address,
-              postal_code: "421301",
-              latitude: testLocation.center[1],
-              longitude: testLocation.center[0],
-              monthly_rent_inr: 24000,
-              deposit_inr: 48000,
-              size_sqft: 450,
-              reviewed_at: "2026-12-07T04:00:00Z",
-              source_url: "https://example.com/listing/source",
-              photo_url: "https://example.com/listing/photo.jpg",
-              public_contact: null,
-            },
-          ]
-        : [],
-    });
-  });
-  await page.route("**/api/v1/property-listings", (route) => {
-    expect(route.request().postDataJSON()).toMatchObject({
-      analysis_id: analysisId,
-      address,
-      postal_code: "421301",
-      monthly_rent_inr: 24000,
-      deposit_inr: 48000,
-      size_sqft: 450,
-      availability: "available",
-      authorized: true,
-      share_contact: false,
-      source_url: "https://example.com/listing/source",
-    });
-    submitted = true;
-    return route.fulfill({
-      status: 201,
-      json: { id: propertyId, status: "pending" },
-    });
-  });
-  await page.goto("/discover", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".maplibregl-canvas")).toBeVisible({
-    timeout: 20_000,
-  });
   await expect(
     page.getByText("Commercial properties", { exact: true }),
   ).toHaveCount(0);
-  await selectTestLocation(page);
-  await page.getByLabel("Business category").selectOption("cafe");
-  await page.getByRole("button", { name: "Run analysis" }).click();
-  await page.getByText("Commercial properties", { exact: true }).click();
-  const panel = page.locator(".property-listings");
-  await expect(panel.getByText(/No verified listings/)).toBeVisible();
-  await panel
-    .getByText("Submit a property for review", { exact: true })
-    .click();
-  await panel.getByLabel("Full unit address").fill(address);
-  await panel.getByLabel("PIN code").fill("421301");
-  await panel
-    .getByLabel("Availability", { exact: true })
-    .selectOption("available");
-  await panel
-    .getByLabel("Latitude", { exact: true })
-    .fill(String(testLocation.center[1]));
-  await panel
-    .getByLabel("Longitude", { exact: true })
-    .fill(String(testLocation.center[0]));
-  await panel.getByLabel("Monthly asking rent").fill("24000");
-  await panel.getByLabel("Size (sq ft)").fill("450");
-  await panel
-    .getByLabel("Public evidence link")
-    .fill("https://example.com/listing/source");
-  await panel.getByText("Deposit, photo and contact").click();
-  await panel.getByLabel("Deposit (₹)").fill("48000");
-  await panel.getByLabel(/permission to submit this address/).check();
-  await panel.getByRole("button", { name: "Send for review" }).click();
-  await expect(panel.getByRole("status")).toContainText("Submitted for review");
-  expect(submitted).toBe(true);
-  await expect(
-    panel.getByRole("heading", { name: new RegExp(address) }),
-  ).toHaveCount(0);
-  reviewed = true;
-  await panel.getByRole("button", { name: "Refresh listings" }).click();
-  await expect(
-    panel.getByRole("heading", { name: new RegExp(address) }),
-  ).toBeVisible();
-  await expect(
-    panel.getByText("₹24,000 monthly asking rent · 450 sq ft"),
-  ).toBeVisible();
-  await expect(panel.locator("#property-availability-label")).toHaveCount(1);
-  await expect(panel.locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-07T04:00:00Z",
-  );
-  await expect(
-    panel.getByRole("link", { name: "Listing evidence" }),
-  ).toHaveAttribute("href", "https://example.com/listing/source");
-  await expect(
-    panel.getByRole("link", { name: "View map pin" }),
-  ).toHaveAttribute("href", /google\.com\/maps\/search/);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
 });

@@ -65,7 +65,7 @@ def test_osm_localities_and_qualified_geonames_aliases_resolve_to_the_right_cent
 
 
 def test_national_api_uses_selected_city_even_if_no_evidence_is_available(monkeypatch):
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     requests = []
 
     class UnavailableProvider:

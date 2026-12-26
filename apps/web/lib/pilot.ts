@@ -30,8 +30,10 @@ export function locationLabel(place: LocationLabel) {
   return place.name + ", " + locationContext(place);
 }
 
-export const PROMPT_KEY = "bizspot-pilot-prompt";
 export type Category = keyof typeof CATEGORIES;
+export function isCategory(value: unknown): value is Category {
+  return typeof value === "string" && Object.hasOwn(CATEGORIES, value);
+}
 export type AnalysisCategory = Category | "custom";
 export const CUSTOMER_PLACES = {
   campus: "Colleges and universities",

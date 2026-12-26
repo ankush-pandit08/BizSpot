@@ -120,7 +120,7 @@ def test_provider_deduplicates_ids_and_nearby_named_places():
 
 
 def test_api_validates_requests_and_returns_partial_results(monkeypatch):
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
     class UnavailableProvider:
         async def fetch(self, location) -> None:

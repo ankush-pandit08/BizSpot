@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { MapPin } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
+import "./scouting.css";
 
 export const metadata: Metadata = {
   title: {
@@ -11,6 +12,9 @@ export const metadata: Metadata = {
   },
   description:
     "Explore business locations across India using traceable map evidence.",
+  icons: {
+    icon: { url: "/bizspot-mark.png", type: "image/png", sizes: "128x128" },
+  },
 };
 
 export default function RootLayout({
@@ -25,14 +29,21 @@ export default function RootLayout({
         <header className="header">
           <nav className="nav" aria-label="Main navigation">
             <Link className="brand" href="/">
-              <MapPin aria-hidden="true" size={23} /> BizSpot AI
+              <Image
+                className="brand-mark"
+                src="/bizspot-mark.png"
+                alt=""
+                width={48}
+                height={48}
+                unoptimized
+              />
+              BizSpot AI
             </Link>
             <div className="nav-links">
-              <Link href="/#method">How it works</Link>
-              <Link href="/#data">Data sources</Link>
-              <Link className="button button-small" href="/discover">
-                Open dashboard
-              </Link>
+              <Link href="/discover#business-plan">Business plan</Link>
+              <Link href="/discover#suitability-map">Explore map</Link>
+              <Link href="/discover#results-heading">Area results</Link>
+              <Link href="/about">About</Link>
             </div>
           </nav>
         </header>

@@ -29,8 +29,8 @@ services:
       BIZSPOT_OVERPASS_URL: ${BIZSPOT_OVERPASS_URL:-https://overpass.private.coffee/api/interpreter}
       BIZSPOT_OVERPASS_FALLBACK_URL: ${BIZSPOT_OVERPASS_FALLBACK_URL:-}
       BIZSPOT_PROPERTY_DB: /var/lib/bizspot/properties.sqlite3
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     volumes:
       - property_data:/var/lib/bizspot
     networks: [api_ingress]

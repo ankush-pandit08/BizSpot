@@ -18,10 +18,10 @@ from .analysis_context import (
 )
 from .business_profiles import local_business_profile
 from .evidence_questions import EvidenceAnswer, EvidenceQuestion, answer_question
-from .groq_requirements import extract_with_groq
 from .locations import exact_location, get_location, prompt_location_match, search_locations
 from .models import Analysis, AnalysisRequest, Extraction, Location, RequirementPrompt
 from .nearby import in_india
+from .openrouter_requirements import extract_with_openrouter
 from .property_limits import RateLimited, log_denial
 from .property_listings import (
     DuplicateProperty,
@@ -132,7 +132,7 @@ async def street_photos(
 
 @app.post("/v1/requirements")
 async def requirements(body: RequirementPrompt) -> Extraction:
-    assisted = await extract_with_groq(body.text)
+    assisted = await extract_with_openrouter(body.text)
     if assisted is not None:
         if assisted.requirements.category is None and assisted.business_profile is None:
             assisted.business_profile = local_business_profile(body.text)

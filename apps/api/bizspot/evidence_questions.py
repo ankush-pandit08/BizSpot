@@ -7,10 +7,10 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
-from .groq_requirements import request_groq_form
 from .locations import exact_location, prompt_location_match
 from .models import Analysis, Area, RequestModel
 from .nearby import in_bounds
+from .openrouter_requirements import request_openrouter_form
 
 Topic = Literal["top", "area", "competition", "compare", "gaps"]
 TOPICS = get_args(Topic)
@@ -103,7 +103,7 @@ async def classify_question(question: str) -> Topic | None:
     for topic, pattern in LOCAL_TOPICS:
         if re.search(pattern, question, re.IGNORECASE):
             return topic
-    content = await request_groq_form(
+    content = await request_openrouter_form(
         question,
         instructions=CLASSIFIER_INSTRUCTIONS,
         schema_name="bizspot_evidence_topic",
