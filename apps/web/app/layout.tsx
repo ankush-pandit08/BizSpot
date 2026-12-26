@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
+import { SiteNavigation } from "@/components/site-navigation";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 import "./scouting.css";
@@ -27,25 +26,7 @@ export default function RootLayout({
           Skip to content
         </a>
         <header className="header">
-          <nav className="nav" aria-label="Main navigation">
-            <Link className="brand" href="/">
-              <Image
-                className="brand-mark"
-                src="/bizspot-mark.png"
-                alt=""
-                width={48}
-                height={48}
-                unoptimized
-              />
-              BizSpot AI
-            </Link>
-            <div className="nav-links">
-              <Link href="/discover#business-plan">Business plan</Link>
-              <Link href="/discover#suitability-map">Explore map</Link>
-              <Link href="/discover#results-heading">Area results</Link>
-              <Link href="/about">About</Link>
-            </div>
-          </nav>
+          <SiteNavigation />
         </header>
         {children}
       </body>

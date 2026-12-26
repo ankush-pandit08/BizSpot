@@ -923,9 +923,6 @@ textarea::placeholder {
   .nav {
     min-height: 58px;
   }
-  .nav-links > a:not(.button) {
-    display: none;
-  }
   .hero {
     grid-template-columns: 1fr;
     padding-block: 34px 23px;

@@ -492,6 +492,35 @@ test("defaults a plan with no place to device location and keeps a manual choice
   ).toBe(true);
 });
 
+test("opens public navigation and closes the phone menu after selection", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const menu = nav.getByRole("button", { name: "Open navigation" });
+  const about = nav.getByRole("link", { name: "About" });
+  if (isMobile) {
+    await expect(about).toBeHidden();
+    await menu.click();
+    const close = nav.getByRole("button", { name: "Close navigation" });
+    await expect(close).toHaveAttribute("aria-expanded", "true");
+    await close.press("Escape");
+    await expect(menu).toBeFocused();
+    await menu.click();
+  } else {
+    await expect(menu).toBeHidden();
+  }
+  await about.click();
+  await expect(
+    page.getByRole("heading", { name: "About BizSpot" }),
+  ).toBeVisible();
+  if (isMobile) {
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(about).toBeHidden();
+  }
+});
+
 test("opens each supported home category and shows only the three public choices", async ({
   page,
 }) => {
