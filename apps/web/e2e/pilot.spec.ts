@@ -363,7 +363,7 @@ test("defaults a plan with no place to device location and keeps a manual choice
   );
   await page
     .getByRole("list", { name: "Supported businesses" })
-    .getByRole("link", { name: /^Cafés/u })
+    .getByRole("link", { name: /^Cafés/ })
     .click();
   expect((await worker).ok()).toBe(true);
   await expect(page).toHaveURL(/\/discover\?category=cafe#search-setup$/, {
