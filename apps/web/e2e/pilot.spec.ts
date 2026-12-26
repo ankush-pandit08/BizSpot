@@ -4,6 +4,7 @@ import { scenarioScore } from "../lib/decision-lab";
 import {
   EMPTY_REQUIREMENTS,
   EXAMPLE,
+  PUNE_CAFE_DEMO_PLACE,
   type Analysis,
   type Area,
   type Location,
@@ -50,15 +51,9 @@ test("announces place search results and allows keyboard selection", async ({
   await expect(
     page.getByText("Saved On-Site Checks", { exact: true }),
   ).toHaveCount(0);
-  const sources = page.locator("#evidence-source");
-  const sourceLink = sources.getByRole("link", { name: "GeoNames" });
-  await expect(sourceLink).toBeHidden();
-  await page
-    .getByRole("button", { name: "About the data", exact: true })
-    .click();
-  await expect(sourceLink).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(sourceLink).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "About the data" }),
+  ).toHaveCount(0);
 
   const search = page.getByRole("combobox", { name: "Search places in India" });
   const option = page.getByRole("option", { name: /Kalyan/ });
@@ -234,8 +229,32 @@ test("keeps keyboard focus during analysis and offers a direct route to results"
   }
 
   await expect(status).toHaveText(/1 area scored/);
-  await expect(submit).toBeFocused();
   expect(requests).toBe(1);
+  const viewport = page.viewportSize();
+  const resultsHeading = page.getByRole("heading", { name: "Areas to check" });
+  if (viewport && viewport.width <= 680) {
+    await expect(resultsHeading).toBeFocused();
+    await expect(results.getByTestId("result-area-A1")).toBeInViewport();
+    const map = page.getByRole("region", { name: "Location suitability map" });
+    const filterBox = await filters.boundingBox();
+    const mapBox = await map.boundingBox();
+    const resultsBox = await results.boundingBox();
+    expect(resultsBox!.y).toBeGreaterThan(filterBox!.y);
+    expect(mapBox!.y).toBeGreaterThan(resultsBox!.y);
+    await results
+      .getByRole("button", { name: "Show on map", exact: true })
+      .click();
+    await expect(map).toBeFocused();
+    const controls = await page.locator(".map-options").boundingBox();
+    const surface = await page.locator(".map-surface").boundingBox();
+    expect(controls!.y).toBeGreaterThanOrEqual(surface!.y + surface!.height);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(viewport.width);
+    return;
+  }
+
+  await expect(submit).toBeFocused();
   const resultsLink = filters.getByRole("link", { name: "Go to area results" });
   await page.keyboard.press("Tab");
   await expect(resultsLink).toBeFocused();
@@ -246,27 +265,11 @@ test("keeps keyboard focus during analysis and offers a direct route to results"
   await expect(resultsLink).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("heading", { name: "Areas to check" }),
-  ).toBeFocused();
+  await expect(resultsHeading).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(results.getByTestId("result-area-A1")).toBeFocused();
-  const viewport = page.viewportSize();
-  if (viewport && viewport.width <= 680) {
-    const filterBox = await filters.boundingBox();
-    const mapBox = await page
-      .getByRole("region", { name: "Location suitability map" })
-      .boundingBox();
-    const resultsBox = await results.boundingBox();
-    expect(mapBox!.y).toBeGreaterThan(filterBox!.y);
-    expect(resultsBox!.y).toBeGreaterThan(mapBox!.y);
-    const controls = await page.locator(".map-options").boundingBox();
-    const surface = await page.locator(".map-surface").boundingBox();
-    expect(controls!.y).toBeGreaterThanOrEqual(surface!.y + surface!.height);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(viewport.width);
-  }
+  await expect(
+    results.getByRole("link", { name: fixture.source!.name }),
+  ).toBeFocused();
 });
 
 test("shows a retry beside Run analysis and makes sparse evidence immediately inspectable", async ({
@@ -476,15 +479,11 @@ test("defaults a plan with no place to device location and keeps a manual choice
     "aria-pressed",
     "true",
   );
-  const dataSources = page.locator("#evidence-source");
+  const dataSources = page.getByRole("region", { name: "Areas to check" });
+  await expect(dataSources.getByText(/Dataset dated/)).toBeVisible();
   await expect(
-    page
-      .getByRole("region", { name: "Areas to check" })
-      .getByText(/Dataset dated/),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "About the data", exact: true })
-    .click();
+    page.getByRole("button", { name: "About the data" }),
+  ).toHaveCount(0);
   await expect(
     dataSources.getByRole("link", { name: "Synthetic browser fixture" }),
   ).toBeVisible();
@@ -493,6 +492,33 @@ test("defaults a plan with no place to device location and keeps a manual choice
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+test("opens the Pune café demo with a selected place and shows score evidence", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/analysis", async (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      location_id: PUNE_CAFE_DEMO_PLACE.id,
+      category: "cafe",
+    });
+    await route.fulfill({
+      json: { ...fixture, location: PUNE_CAFE_DEMO_PLACE, city: "Pune" },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try Pune café demo" }).click();
+  await expect(page.getByText(/^Selected: Pune/)).toBeVisible();
+  await expect(page.getByLabel("Business category")).toHaveValue("cafe");
+  await expect(
+    page.getByLabel("Monthly rent budget (₹)"),
+  ).toHaveAccessibleDescription(/Map scores exclude rent/);
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  const results = page.getByRole("region", { name: "Areas to check" });
+  await expect(results.getByTestId("result-area-A1")).toContainText(
+    "1 customer place · 1 similar business",
+  );
+  await expect(results.getByText(/Dataset dated/)).toBeVisible();
 });
 
 test("opens public navigation and closes the phone menu after selection", async ({

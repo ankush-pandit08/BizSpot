@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Camera,
   ChevronRight,
-  CircleHelp,
   ClipboardCheck,
   FileText,
   GripHorizontal,
@@ -17,6 +16,7 @@ import {
   Store,
   UsersRound,
 } from "lucide-react";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -38,6 +38,8 @@ import {
   isCategory,
   locationLabel,
   PARTIAL_COVERAGE_NOTE,
+  PUNE_CAFE_DEMO_PATH,
+  PUNE_CAFE_DEMO_PLACE,
   unrankedAnalysisMessage,
   type Analysis,
   type Area,
@@ -340,19 +342,25 @@ const MAP_RESIZE_KEYS = {
 
 export function Dashboard({
   initialCategory,
+  puneCafeDemo,
 }: {
   initialCategory: Category | null;
+  puneCafeDemo: boolean;
 }) {
   const prompt = useRef<HTMLTextAreaElement>(null);
   const preferences = useRef<HTMLDetailsElement>(null);
   const [requirements, setRequirements] = useState<Requirements>({
     ...EMPTY_REQUIREMENTS,
     category: initialCategory,
+    city: puneCafeDemo ? PUNE_CAFE_DEMO_PLACE.name : null,
+    location_id: puneCafeDemo ? PUNE_CAFE_DEMO_PLACE.id : null,
   });
   const [placeSelection, setPlaceSelection] = useState<{
     location: Location;
     source: "search" | "plan";
-  } | null>(null);
+  } | null>(
+    puneCafeDemo ? { location: PUNE_CAFE_DEMO_PLACE, source: "search" } : null,
+  );
   const place = placeSelection?.location ?? null;
   const [nearbyCenter, setNearbyCenter] = useState<NearbyCenter | null>(null);
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
@@ -401,6 +409,13 @@ export function Dashboard({
   const [reportVisit, setReportVisit] = useState<SiteVisit | null>(null);
   const reportButton = useRef<HTMLButtonElement>(null);
   const result = completed?.analysis;
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!result || !window.matchMedia("(max-width: 680px)").matches) return;
+    const heading = resultHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [result]);
   const [selected, setSelected] = useState("");
   const mapPanel = useRef<HTMLElement>(null);
   const [mapFocus, setMapFocus] = useState<{ area: Area }>();
@@ -417,11 +432,6 @@ export function Dashboard({
     savedVisitsSnapshot,
     serverVisitsSnapshot,
   );
-  const sources = useRef<HTMLDialogElement>(null);
-
-  function revealSources() {
-    if (sources.current && !sources.current.open) sources.current.showModal();
-  }
   const visitHeading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState<
     | "extract"
@@ -842,14 +852,6 @@ export function Dashboard({
               Compare areas
             </a>
           )}
-          <button
-            className="text-button"
-            type="button"
-            aria-haspopup="dialog"
-            onClick={revealSources}
-          >
-            <CircleHelp size={16} aria-hidden="true" /> About the data
-          </button>
         </div>
       </div>
       <div className="workspace" data-results={Boolean(result) || undefined}>
@@ -880,6 +882,15 @@ export function Dashboard({
             hidden={!showFilters}
           >
             <fieldset disabled={busy !== null}>
+              {puneCafeDemo &&
+                !result &&
+                place?.id === PUNE_CAFE_DEMO_PLACE.id &&
+                requirements.category === "cafe" && (
+                  <p className="status demo-ready">
+                    Pune café demo is ready. Select Run analysis to see nearby
+                    areas.
+                  </p>
+                )}
               <LocationSearch
                 selected={place}
                 nearbyLabel={nearbyLabel}
@@ -977,6 +988,7 @@ export function Dashboard({
                     type="number"
                     min={1}
                     max={10000000}
+                    aria-describedby="rent-score-note"
                     placeholder="e.g. 30000"
                     inputMode="numeric"
                     value={requirements.monthly_rent_inr ?? ""}
@@ -986,6 +998,9 @@ export function Dashboard({
                   />
                 </label>
               </div>
+              <p id="rent-score-note" className="filter-note rent-score-note">
+                Use your budget for planning. Map scores exclude rent.
+              </p>
               <details className="preferences" ref={preferences}>
                 <summary>Property and customer preferences</summary>
                 <label>
@@ -1239,7 +1254,7 @@ export function Dashboard({
         {result && (
           <header className="analysis-summary">
             <div>
-              <h2 id="results-heading" tabIndex={-1}>
+              <h2 id="results-heading" ref={resultHeading} tabIndex={-1}>
                 Areas to check
               </h2>
               <p>
@@ -1259,7 +1274,12 @@ export function Dashboard({
           )}
           {result?.source && (
             <p className="empty-result results-source-date">
-              Dataset dated {evidenceDate(result.source.dataset_timestamp)}
+              <a href={result.source.url} target="_blank" rel="noreferrer">
+                {result.source.name}
+              </a>
+              {" · Dataset dated "}
+              {evidenceDate(result.source.dataset_timestamp)}
+              {result.source.state === "snapshot" ? " · Saved snapshot" : ""}
             </p>
           )}
           <p
@@ -1291,6 +1311,14 @@ export function Dashboard({
           )}
           {result && (
             <div className="result-content">
+              {rankedCount === 0 && !puneCafeDemo && (
+                <Link
+                  href={PUNE_CAFE_DEMO_PATH}
+                  className="text-button results-demo-link"
+                >
+                  Try Pune café demo <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              )}
               {result.partial_coverage &&
                 result.ranking_limit !== "incomplete_coverage" && (
                   <p className="empty-result">{PARTIAL_COVERAGE_NOTE}</p>
@@ -1301,9 +1329,18 @@ export function Dashboard({
                     <h3 id="shortlist-heading" tabIndex={-1}>
                       {rankedCount > 0 ? "Shortlist" : "Areas to review"}
                     </h3>
+                    {area && (
+                      <button
+                        type="button"
+                        className="text-button shortlist-show-map"
+                        onClick={() => showAreaOnMap(area)}
+                      >
+                        <MapPin size={15} aria-hidden="true" /> Show on map
+                      </button>
+                    )}
                     <p>
                       {rankedCount > 0
-                        ? "Match the pin numbers to the map. Higher scores help prioritize a visit."
+                        ? "Map scores exclude rent. When scores tie, areas with more evidence come first."
                         : "Pins marked U show unranked areas you can still inspect."}
                     </p>
                   </div>
@@ -1330,6 +1367,19 @@ export function Dashboard({
                             </span>
                             <span className="analysis-area-title">
                               {marker.title}
+                              {cell.anchor_count != null &&
+                                cell.competitor_count != null && (
+                                  <small>
+                                    {cell.anchor_count} customer{" "}
+                                    {cell.anchor_count === 1
+                                      ? "place"
+                                      : "places"}{" "}
+                                    · {cell.competitor_count} similar{" "}
+                                    {cell.competitor_count === 1
+                                      ? "business"
+                                      : "businesses"}
+                                  </small>
+                                )}
                               {cell.distance_m != null && (
                                 <small>
                                   {distanceLabel(cell.distance_m)} away
@@ -1452,69 +1502,10 @@ export function Dashboard({
           analysis={result}
           markers={markerIndex}
           onSelect={showAreaOnMap}
-          onReviewSource={revealSources}
         />
       )}
 
       <SavedOnSiteChecks records={savedChecks} />
-
-      <dialog
-        className="evidence-dialog"
-        id="evidence-source"
-        ref={sources}
-        aria-labelledby="evidence-dialog-title"
-      >
-        <header>
-          <h2 id="evidence-dialog-title">About the data</h2>
-          <form method="dialog">
-            <button className="text-button" type="submit">
-              Close
-            </button>
-          </form>
-        </header>
-        <div className="evidence-dialog-content">
-          <p>
-            Location search data from{" "}
-            <a href="https://www.geonames.org/export/">GeoNames</a> and{" "}
-            <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
-          </p>
-          {result?.source ? (
-            <>
-              <p>
-                <a href={result.source.url} target="_blank" rel="noreferrer">
-                  {result.source.name}
-                </a>{" "}
-                · {result.source.license} · {result.source.state}
-                {result.source.provider_url && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <a
-                      href={result.source.provider_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Data provider
-                    </a>
-                  </>
-                )}
-              </p>
-              <p>
-                {result.source.sample_size} places in this map-data sample.
-                Dataset dated {evidenceDate(result.source.dataset_timestamp)}.
-                Retrieved {evidenceDate(result.source.retrieved_at)}. Scoring
-                version {result.version}.
-              </p>
-              <p>
-                {result.source.limitations} Individual observation dates are
-                unavailable.
-              </p>
-            </>
-          ) : (
-            <p>Run an analysis to see its sources and dates.</p>
-          )}
-        </div>
-      </dialog>
     </main>
   );
 

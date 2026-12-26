@@ -15,12 +15,10 @@ export function DecisionLab({
   analysis,
   markers,
   onSelect,
-  onReviewSource,
 }: {
   analysis: Analysis;
   markers: ReadonlyMap<string, AreaMarker>;
   onSelect: (area: Area) => void;
-  onReviewSource: () => void;
 }) {
   const [firstId, setFirstId] = useState(analysis.areas[0]?.id);
   const [secondId, setSecondId] = useState(analysis.areas[1]?.id);
@@ -41,7 +39,6 @@ export function DecisionLab({
   if (!first || !second) return null;
   const left = first;
   const right = second;
-  const source = analysis.source;
   const scenarioActive = priority !== "baseline";
 
   function label(id: string) {
@@ -185,17 +182,7 @@ export function DecisionLab({
         <p className="decision-note">
           {baseline.length === 0
             ? "Scenario ranking needs at least one ranked area."
-            : "Scenarios use the current evidence and keep unranked areas unranked. The map shows baseline scores."}{" "}
-          {source && (
-            <button
-              className="text-button"
-              type="button"
-              aria-haspopup="dialog"
-              onClick={onReviewSource}
-            >
-              Review the source and date.
-            </button>
-          )}
+            : "Scenarios use the current evidence and keep unranked areas unranked. The map shows baseline scores."}
         </p>
         <table className="decision-table">
           <caption className="sr-only">Area comparison</caption>

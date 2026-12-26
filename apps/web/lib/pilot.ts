@@ -7,6 +7,15 @@ export const CATEGORIES = {
   grocery: "Grocery store",
 } as const;
 
+export const PUNE_CAFE_DEMO_PATH = "/discover?demo=pune-cafe#search-setup";
+export const PUNE_CAFE_DEMO_PLACE: Location = {
+  id: 1259229,
+  name: "Pune",
+  region: "Maharashtra",
+  district: "Pune Division",
+  center: [73.85535, 18.51957],
+};
+
 export const INDIA_BOUNDS: MapBounds = [67, 6, 98, 37];
 export type MapBounds = [number, number, number, number];
 export type Location = {

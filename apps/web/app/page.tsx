@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Category } from "@/lib/pilot";
+import { PUNE_CAFE_DEMO_PATH, type Category } from "@/lib/pilot";
 import {
   ArrowDown,
   ArrowRight,
@@ -54,6 +54,12 @@ export default function Home() {
               <a href="#business-types" className="button">
                 Choose a business <ArrowRight size={18} aria-hidden="true" />
               </a>
+              <Link
+                href={PUNE_CAFE_DEMO_PATH}
+                className="featured-business-guide"
+              >
+                <Coffee size={16} aria-hidden="true" /> Try Pune café demo
+              </Link>
               <a href="#method" className="featured-business-guide">
                 How it works <ArrowDown size={15} aria-hidden="true" />
               </a>

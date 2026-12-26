@@ -616,6 +616,20 @@
   padding: 10px 14px 5px;
 }
 
+.shortlist-show-map {
+  display: none;
+}
+
+.results-demo-link {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+.results-source-date a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .analysis-shortlist-heading h3 {
   scroll-margin-top: 16px;
   color: var(--deep-green);
@@ -766,6 +780,11 @@
 
 .scouting-budgets label {
   min-width: 0;
+}
+
+.demo-ready,
+.rent-score-note {
+  grid-column: 1 / -1;
 }
 
 .location-selection[hidden] {
@@ -1124,7 +1143,21 @@
 
 @media (max-width: 680px) {
   .workspace[data-results] {
-    grid-template-areas: "filters" "map" "summary" "results";
+    grid-template-areas: "filters" "summary" "results" "map";
+  }
+
+  .analysis-shortlist-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .analysis-shortlist-heading p {
+    grid-column: 1 / -1;
+  }
+
+  .shortlist-show-map {
+    display: inline-flex;
+    min-height: 44px;
   }
 
   .map-controls-toggle {

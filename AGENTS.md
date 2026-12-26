@@ -22,6 +22,7 @@ Treat all of India as the product scope, including small towns and rural areas. 
 
 - The homepage and Discover support cafés, pharmacies, and grocery stores. Keep category links, examples, and the analysis form aligned with those three choices.
 - Discover starts with an India overview on the street map. Preserve the choice to search for a place, use the device location with permission, or pick a point on the map. Keep the ranked list and map markers in sync and support keyboard interaction with map controls.
+- The Pune café demo preselects the catalog location and uses the regular analysis flow. On phones, bring completed results into view and keep a direct route to the selected pin.
 - Business-plan suggestions are editable before analysis. Use plain language for form labels and feedback, and keep provider names out of customer-facing copy. Keep the description-sharing note available and keep any provider credentials server-side.
 - Keep the public About page in sync with the proximity radius, factor weights, evidence cutoff, and scoring eligibility in `docs/SCORING.md`.
 

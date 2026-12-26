@@ -7,8 +7,23 @@ export const metadata: Metadata = { title: "Location intelligence" };
 export default async function Discover({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string | string[] }>;
+  searchParams: Promise<{
+    category?: string | string[];
+    demo?: string | string[];
+  }>;
 }) {
-  const { category } = await searchParams;
-  return <Dashboard initialCategory={isCategory(category) ? category : null} />;
+  const { category, demo } = await searchParams;
+  const puneCafeDemo = demo === "pune-cafe";
+  const initialCategory = puneCafeDemo
+    ? "cafe"
+    : isCategory(category)
+      ? category
+      : null;
+  return (
+    <Dashboard
+      key={puneCafeDemo ? "pune-cafe-demo" : initialCategory}
+      initialCategory={initialCategory}
+      puneCafeDemo={puneCafeDemo}
+    />
+  );
 }

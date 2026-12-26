@@ -2,6 +2,10 @@
 
 BizSpot AI helps entrepreneurs explore potential business locations across India. Describe the business you want to open and choose a city, town or village, or search near your device location. Run an analysis to see a shortlist where the map provides enough evidence. Each score shows nearby places and what information is missing.
 
+## Try the live demo
+
+Open the [Pune café demo](https://172.104.207.238/discover?demo=pune-cafe#search-setup) and choose **Run analysis**. Open the first shortlist entry to see its map pin, nearby customer places and similar businesses. Open **On-Site Check** to see what you can verify during a visit. The source date appears with the results, and map scores exclude rent.
+
 ## Run locally
 
 Requires Node.js 24 LTS, npm, and Python 3.12 or newer. A database is optional for the current analysis workflow. Run these commands from the repository root in PowerShell.
@@ -27,7 +31,7 @@ The optional environment variables are listed in [.env.example](.env.example). S
 
 ## Fill filters from a business plan
 
-The dashboard supports cafés, pharmacies, and grocery stores. Choose a category on the home page or in the dashboard. For one of those businesses, you can also enter a plan and choose **Fill filters from plan**. With OpenRouter connected, BizSpot extracts the category, location, investment, monthly rent, customers, property size, parking and accessibility. Review the editable fields before choosing **Run analysis**. Unresolved or shared place names can be selected in the location search.
+The dashboard supports cafés, pharmacies, and grocery stores. Choose a category on the home page or in the dashboard. For one of those businesses, you can also enter a plan and choose **Suggest search details**. With OpenRouter connected, BizSpot extracts the category, location, investment, monthly rent, customers, property size, parking and accessibility. Review the editable fields before choosing **Run analysis**. Unresolved or shared place names can be selected in the location search.
 
 Expose `OPENROUTER_API_KEY` to the API process from your secret store. If you are entering the key locally instead, run this masked PowerShell prompt before starting Uvicorn in the same terminal.
 
